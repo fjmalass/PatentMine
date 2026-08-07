@@ -31,6 +31,12 @@ type OpenDocMsg struct {
 	ID string
 }
 
+// OpenDocBrowserMsg asks the app to render one daemon-provided doc as HTML and
+// open it in the default browser.
+type OpenDocBrowserMsg struct {
+	ID string
+}
+
 type DocsList struct {
 	client  *rpc.Client
 	theme   render.Theme
@@ -50,6 +56,16 @@ func (o *DocsList) Title() string { return "Docs" }
 func (o *DocsList) Handles() []command.ID { return nil }
 
 func (o *DocsList) Command(command.ID, int) (Overlay, tea.Cmd) { return o, nil }
+
+func (o *DocsList) CommandArgs(id command.ID) ([]string, bool) {
+	if id != command.DocsShow && id != command.DocsBrowser {
+		return nil, false
+	}
+	if o.cursor < 0 || o.cursor >= len(o.items) {
+		return nil, false
+	}
+	return []string{o.items[o.cursor].ID}, true
+}
 
 func (o *DocsList) OverlaySize(termW, termH int) (int, int) {
 	return PctSize(termW, termH, docsListWidthPct, docsListHeightPct, docsListMinWidth, docsListMinHeight)
@@ -102,6 +118,8 @@ func (o *DocsList) HandleKey(msg tea.KeyMsg) (Overlay, tea.Cmd, bool) {
 		return o, o.openSelected(), true
 	case tea.KeyRunes:
 		switch msg.String() {
+		case ":":
+			return o, nil, false
 		case ";":
 			o.jump.Active = true
 			o.jump.PendingCount = 0
@@ -110,6 +128,8 @@ func (o *DocsList) HandleKey(msg tea.KeyMsg) (Overlay, tea.Cmd, bool) {
 			o.moveCursor(-1)
 		case "j":
 			o.moveCursor(1)
+		case "w":
+			return o, o.openSelectedInBrowser(), true
 		case "q":
 			return o, func() tea.Msg { return CloseOverlayMsg{} }, true
 		}
@@ -131,6 +151,14 @@ func (o *DocsList) openSelected() tea.Cmd {
 	}
 	id := o.items[o.cursor].ID
 	return func() tea.Msg { return OpenDocMsg{ID: id} }
+}
+
+func (o *DocsList) openSelectedInBrowser() tea.Cmd {
+	if o.cursor < 0 || o.cursor >= len(o.items) {
+		return nil
+	}
+	id := o.items[o.cursor].ID
+	return func() tea.Msg { return OpenDocBrowserMsg{ID: id} }
 }
 
 func (o *DocsList) View(maxW, maxH int) string {
@@ -160,7 +188,7 @@ func (o *DocsList) View(maxW, maxH int) string {
 		}
 		b.WriteByte('\n')
 	}
-	hint := "up/down or j/k move | enter open | esc close | [;] jump mode"
+	hint := "up/down or j/k move | enter open | w browser | esc close | [;] jump mode"
 	if o.jump.Active {
 		hint = o.jump.HintSuffix(o.cursor, -1, false)
 	}

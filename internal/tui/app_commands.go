@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"patentmine/internal/domain"
 	"patentmine/internal/observability"
 	"patentmine/internal/proto"
+	"patentmine/internal/rpc"
 	"patentmine/internal/text"
 	"patentmine/internal/tui/overlay"
 	"patentmine/internal/tui/pane"
@@ -190,6 +192,12 @@ type docLoadedMsg struct {
 	err    error
 }
 
+type docBrowserOpenedMsg struct {
+	id   string
+	path string
+	err  error
+}
+
 func (a *App) cmdDocs(invocation) (tea.Model, tea.Cmd) {
 	if a.client == nil {
 		a.setErr(text.StatusDaemonUnavailable)
@@ -211,6 +219,13 @@ func (a *App) cmdDocsShow(inv invocation) (tea.Model, tea.Cmd) {
 	return a.openDoc(inv.args[0], mode)
 }
 
+func (a *App) cmdDocsBrowser(inv invocation) (tea.Model, tea.Cmd) {
+	if len(inv.args) != 1 {
+		return a.usageError(command.DocsBrowser)
+	}
+	return a.openDocInBrowser(inv.args[0])
+}
+
 func (a *App) openDoc(id, mode string) (tea.Model, tea.Cmd) {
 	if a.client == nil {
 		a.setErr(text.StatusDaemonUnavailable)
@@ -225,6 +240,115 @@ func (a *App) openDoc(id, mode string) (tea.Model, tea.Cmd) {
 		err := client.Call(ctx, proto.MethodDocsGet, proto.DocsGetParams{ID: id, Mode: mode}, &res)
 		return docLoadedMsg{result: res, err: err}
 	}
+}
+
+func (a *App) openDocInBrowser(id string) (tea.Model, tea.Cmd) {
+	if a.client == nil {
+		a.setErr(text.StatusDaemonUnavailable)
+		return a, nil
+	}
+	a.setStatus(text.StatusGeneric, "rendering doc preview: "+id)
+	client := a.client
+	openURL := a.openURL
+	return a, func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		var list proto.DocsListResult
+		if err := client.Call(ctx, proto.MethodDocsList, nil, &list); err != nil {
+			return docBrowserOpenedMsg{id: id, err: err}
+		}
+		links := make(map[string]string, len(list.Docs))
+		for _, doc := range list.Docs {
+			links[doc.ID] = docPreviewFilename(doc.ID)
+		}
+
+		target, err := renderAndWriteDocPreview(ctx, client, id, links)
+		if err != nil {
+			return docBrowserOpenedMsg{id: id, err: err}
+		}
+		for _, doc := range list.Docs {
+			if doc.ID == target.Doc.ID {
+				continue
+			}
+			if _, err := renderAndWriteDocPreview(ctx, client, doc.ID, links); err != nil {
+				return docBrowserOpenedMsg{id: doc.ID, err: err}
+			}
+		}
+		if err := openURL(fileURL(target.Path)); err != nil {
+			return docBrowserOpenedMsg{id: target.Doc.ID, path: target.Path, err: err}
+		}
+		return docBrowserOpenedMsg{id: target.Doc.ID, path: target.Path}
+	}
+}
+
+type docPreviewFile struct {
+	Doc  proto.DocSummary
+	Path string
+}
+
+func renderAndWriteDocPreview(ctx context.Context, client *rpc.Client, id string, links map[string]string) (docPreviewFile, error) {
+	var res proto.DocsRenderHTMLResult
+	if err := client.Call(ctx, proto.MethodDocsRenderHTML, proto.DocsRenderHTMLParams{ID: id, Links: links}, &res); err != nil {
+		return docPreviewFile{}, err
+	}
+	path, err := writeDocPreviewHTML(res.Doc.ID, res.HTML)
+	if err != nil {
+		return docPreviewFile{}, err
+	}
+	return docPreviewFile{Doc: res.Doc, Path: path}, nil
+}
+
+func writeDocPreviewHTML(id, html string) (string, error) {
+	path := docPreviewPath(id)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, []byte(html), 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func docPreviewPath(id string) string {
+	base, err := os.UserCacheDir()
+	if err != nil || strings.TrimSpace(base) == "" {
+		base = os.TempDir()
+	}
+	dir := filepath.Join(base, "patentmine", "docs-preview")
+	return filepath.Join(dir, docPreviewFilename(id))
+}
+
+func docPreviewFilename(id string) string {
+	return safeDocPreviewName(id) + ".html"
+}
+
+func safeDocPreviewName(id string) string {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return "doc"
+	}
+	var b strings.Builder
+	for _, r := range id {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteByte('_')
+	}
+	name := strings.Trim(b.String(), ".")
+	if name == "" {
+		return "doc"
+	}
+	return name
+}
+
+func fileURL(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String()
 }
 
 func (a *App) cmdOpenActivity(invocation) (tea.Model, tea.Cmd) {

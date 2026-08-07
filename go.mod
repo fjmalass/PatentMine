@@ -12,6 +12,7 @@ require (
 	github.com/ledongthuc/pdf v0.0.0-20250511090121-5959a4027728
 	github.com/pdfcpu/pdfcpu v0.12.1
 	github.com/rivo/uniseg v0.4.7
+	github.com/yuin/goldmark v1.8.5
 	modernc.org/sqlite v1.50.1
 )
 

@@ -127,6 +127,21 @@ func TestAppQuitCommand(t *testing.T) {
 	}
 }
 
+func TestAppUsesFocusedOverlaySelectionAsCommandArgs(t *testing.T) {
+	app := newTestApp(t)
+	app.overlays = append(app.overlays, overlay.NewDocTextViewer(app.theme, "Readme", "# Readme", "README.md"))
+
+	inv := app.withSelectionArgs(command.DocsBrowser, invocation{repeat: 1, source: "typed"})
+	if got, want := inv.args, []string{"README.md"}; len(got) != 1 || got[0] != want[0] {
+		t.Fatalf("selection args = %v, want %v", got, want)
+	}
+
+	inv = app.withSelectionArgs(command.DocsBrowser, invocation{repeat: 1, args: []string{"CHANGELOG.md"}, source: "typed"})
+	if got := inv.args; len(got) != 1 || got[0] != "CHANGELOG.md" {
+		t.Fatalf("explicit args should win, got %v", got)
+	}
+}
+
 func TestAppChordCountReachesPane(t *testing.T) {
 	app := newTestApp(t)
 	// While an overlay is open, pane bindings are inactive: 'f' (crawl, a

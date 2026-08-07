@@ -92,6 +92,7 @@ const (
 	MethodUSPTOExpirationCalculate   Method = "uspto.expiration.calculate"
 	MethodDocsList                   Method = "docs.list"
 	MethodDocsGet                    Method = "docs.get"
+	MethodDocsRenderHTML             Method = "docs.render_html"
 
 	// Drafting subsystem: provisional / non-provisional applications and
 	// office-action responses, rendered to .docx.

@@ -23,3 +23,15 @@ type DocsGetResult struct {
 	Content string     `json:"content"`
 	Mode    string     `json:"mode"`
 }
+
+// DocsRenderHTMLParams identifies a project doc to render for browser preview.
+type DocsRenderHTMLParams struct {
+	ID    string            `json:"id"`
+	Links map[string]string `json:"links,omitempty"`
+}
+
+// DocsRenderHTMLResult carries a complete HTML page rendered by the daemon.
+type DocsRenderHTMLResult struct {
+	Doc  DocSummary `json:"doc"`
+	HTML string     `json:"html"`
+}

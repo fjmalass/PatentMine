@@ -135,6 +135,7 @@ func NewServer(eng *engine.Engine, usptoConfigured bool, opts ...Option) *Server
 		proto.MethodUSPTOExpirationCalculate:     s.usptoExpirationCalculate,
 		proto.MethodDocsList:                     s.docsList,
 		proto.MethodDocsGet:                      s.docsGet,
+		proto.MethodDocsRenderHTML:               s.docsRenderHTML,
 		proto.MethodSourceResolveDiffs:           s.sourceResolveDiffs,
 		proto.MethodSourceDiffsList:              s.sourceDiffsList,
 		proto.MethodSourceBibsList:               s.sourceBibsList,

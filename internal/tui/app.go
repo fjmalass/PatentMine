@@ -124,6 +124,13 @@ type invocation struct {
 	source string
 }
 
+// commandArgProvider lets focused panes/overlays turn their current selection
+// into typed command arguments. App handlers use it only when the user did not
+// provide explicit args, so visual/row selection can feed commands generically.
+type commandArgProvider interface {
+	CommandArgs(command.ID) ([]string, bool)
+}
+
 // appHandler services one command at the App level. appHandlers is the single
 // table of App-handled commands; validateWiring reads it to prove every bound
 // key reaches a handler.
@@ -138,6 +145,7 @@ var appHandlers = map[command.ID]appHandler{
 	command.Docs:                       (*App).cmdDocs,
 	command.DocsOpen:                   (*App).cmdDocs,
 	command.DocsShow:                   (*App).cmdDocsShow,
+	command.DocsBrowser:                (*App).cmdDocsBrowser,
 	command.OpenPatentNote:             (*App).cmdOpenPatentNote,
 	command.JumpMode:                   (*App).cmdJumpMode,
 	command.CloseOverlay:               (*App).cmdCloseOverlay,
@@ -276,6 +284,7 @@ var typedAcceptsArgs = map[command.ID]bool{
 	command.OpenBrowserUSPTOPGPub:   true,
 	command.OpenBrowserGoogle:       true,
 	command.DocsShow:                true,
+	command.DocsBrowser:             true,
 }
 
 // App is the bubbletea root model.
@@ -894,6 +903,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	case overlay.OpenDocMsg:
 		return a.openDoc(m.ID, "preview")
+	case overlay.OpenDocBrowserMsg:
+		return a.openDocInBrowser(m.ID)
 	case docLoadedMsg:
 		if m.err != nil {
 			a.setErr(text.StatusGeneric, "open docs failed: "+m.err.Error())
@@ -903,8 +914,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if title == "" {
 			title = m.result.Doc.ID
 		}
-		a.overlays = append(a.overlays, overlay.NewTextViewer(a.theme, title, m.result.Content))
+		a.overlays = append(a.overlays, overlay.NewDocTextViewer(a.theme, title, m.result.Content, m.result.Doc.ID))
 		a.setStatus(text.StatusGeneric, "opened doc: "+m.result.Doc.ID)
+		return a, nil
+	case docBrowserOpenedMsg:
+		if m.err != nil {
+			a.setErr(text.StatusBrowserOpenFailed, m.err.Error())
+			return a, nil
+		}
+		a.setStatus(text.StatusGeneric, "opened doc preview: "+m.id)
 		return a, nil
 	case overlay.OfficeActionImportSubmitMsg:
 		a.popOverlay()
@@ -1712,6 +1730,7 @@ func (a *App) keyStack() *keymap.Stack {
 func (a *App) invoke(id command.ID, inv invocation) (tea.Model, tea.Cmd) {
 	start := time.Now()
 	if handler, ok := appHandlers[id]; ok {
+		inv = a.withSelectionArgs(id, inv)
 		model, cmd := handler(a, inv)
 		a.observeCommand(id, inv, "app", true, time.Since(start))
 		return model, cmd
@@ -1736,6 +1755,28 @@ func (a *App) invoke(id command.ID, inv invocation) (tea.Model, tea.Cmd) {
 	a.panes[len(a.panes)-1] = updated
 	a.observeCommand(id, inv, "pane", true, time.Since(start))
 	return a, cmd
+}
+
+func (a *App) withSelectionArgs(id command.ID, inv invocation) invocation {
+	if len(inv.args) > 0 {
+		return inv
+	}
+	if len(a.overlays) > 0 {
+		if provider, ok := a.focusedOverlay().(commandArgProvider); ok {
+			if args, ok := provider.CommandArgs(id); ok && len(args) > 0 {
+				inv.args = args
+				return inv
+			}
+		}
+	}
+	if len(a.panes) > 0 {
+		if provider, ok := a.focusedPane().(commandArgProvider); ok {
+			if args, ok := provider.CommandArgs(id); ok && len(args) > 0 {
+				inv.args = args
+			}
+		}
+	}
+	return inv
 }
 
 func (a *App) observeCommand(id command.ID, inv invocation, target string, handled bool, d time.Duration) {

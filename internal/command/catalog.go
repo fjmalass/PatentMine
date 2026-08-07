@@ -53,6 +53,7 @@ const (
 	Docs                    ID = "docs"
 	DocsOpen                ID = "docs.open"
 	DocsShow                ID = "docs.show"
+	DocsBrowser             ID = "docs.browser"
 	OpenPatentNote          ID = "view.patent-note"
 	FamilyDepthMore         ID = "view.family-depth-more"
 	FamilyDepthLess         ID = "view.family-depth-less"

@@ -251,6 +251,7 @@ var cmdStrings = map[string][2]string{
 	"docs":                                   {"Docs", "Open the project documentation list from the daemon."},
 	"docs.open":                              {"Open docs", "Open the project documentation list from the daemon."},
 	"docs.show":                              {"Show doc", "Open one project documentation file by ID, such as README.md or docs/00_HOW_TO_TUI.md."},
+	"docs.browser":                           {"Open doc in browser", "Render one project documentation file to HTML in the daemon, then open it in the default browser."},
 	"view.activity":                          {"Activity replay", "Open the activity journal for review and replay."},
 	"view.patent-note":                       {"Open patent note", "Open the project-scoped markdown note editor for the selected patent."},
 	"view.citations":                         {"Open citations", "Show patents the selected patent cites."},
