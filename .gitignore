@@ -16,6 +16,7 @@ junk*.*
 outputs/
 exports/
 samples/
+docs-html/
 
 **/node_modules/**
 session-ses*

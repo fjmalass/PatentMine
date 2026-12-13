@@ -36,6 +36,7 @@ howto:
     BUILD & CHECKS
       just build              Compile all Go packages
       just build-binary       Build ./bin/patentmine (incremental stamp check)
+      just docs-html          Render docs/*.md to HTML (default: ./docs-html; override with PATENTMINE_DOCS_HTML_DIR or --out)
       just ci                 Full check: fmt-check, vet, lint, test
       just version            Print build version
 
@@ -88,6 +89,12 @@ build:
 build-binary:
     ./scripts/build-program patentmine
     echo "ready: ${BIN_DIR}/${APP_NAME} ($(${BIN_DIR}/${APP_NAME} version))"
+
+[group("1 · Build & CI")]
+[doc("Render docs/*.md (plus README.md & CHANGELOG.md) into linked HTML (default: ./docs-html; override via PATENTMINE_DOCS_HTML_DIR or --out <dir>).")]
+[script]
+docs-html *args:
+    ${PATENTMINE} docs-html "$@"
 
 [group("1 · Build & CI")]
 [doc("Print the built patentmine version.")]

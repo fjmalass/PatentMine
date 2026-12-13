@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PatentMine">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#1a2332" stroke="#3d8bfd" stroke-width="3"/>
+  <!-- Stylized patent document + faceted mine gem -->
+  <path d="M20 14h17l9 9v27a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3z" fill="#0f1419" stroke="#8b9cb3" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M37 14v9h9" fill="none" stroke="#8b9cb3" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Faceted blue crystal / patent seal -->
+  <polygon points="32,24 41,33 32,46 23,33" fill="#3d8bfd" opacity="0.92"/>
+  <polygon points="32,24 41,33 32,35" fill="#7bb3ff"/>
+  <polygon points="32,24 23,33 32,35" fill="#5aa0ff"/>
+  <polyline points="23,33 32,35 41,33" fill="none" stroke="#e7ecf3" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>

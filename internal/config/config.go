@@ -66,6 +66,7 @@ type Config struct {
 	NotesExportDir       string            // Directory for exported notes .md files; empty means user home dir.
 	ImportFromDir        string            // Directory to import documents from; configured in .env or environment.
 	DocsDir              string            // Project documentation root; contains README.md, CHANGELOG.md, and docs/*.md.
+	DocsHTMLDir          string            // Output directory for generated HTML docs (default: <cwd>/docs-html; configurable via PATENTMINE_DOCS_HTML_DIR).
 	DocsExportDir        string            // Base for rendered project documents (IDS PDF bundles, drafts, office-action files); empty means $HomeDir/exports.
 	BackupProvider       string            // Backup provider name, e.g. b2.
 	BackupBucket         string            // Remote backup bucket/container name.
@@ -328,6 +329,19 @@ func Load() (Config, error) {
 			docsDir = abs
 		}
 	}
+	docsHTMLDir := os.Getenv("PATENTMINE_DOCS_HTML_DIR")
+	if docsHTMLDir == "" {
+		if cwd, err := os.Getwd(); err == nil {
+			docsHTMLDir = filepath.Join(cwd, "docs-html")
+		} else {
+			docsHTMLDir = "docs-html"
+		}
+	} else {
+		docsHTMLDir = expandHomePath(expandBraceEnv(docsHTMLDir))
+		if abs, err := filepath.Abs(docsHTMLDir); err == nil {
+			docsHTMLDir = abs
+		}
+	}
 	// DocsExportDir is the base for rendered project documents (IDS PDF bundles,
 	// drafts, office-action files). PATENTMINE_IDS_EXPORT_DIR is honored as a
 	// deprecated fallback so pre-rename .env setups keep working.
@@ -423,6 +437,7 @@ func Load() (Config, error) {
 		NotesExportDir:       notesExportDir,
 		ImportFromDir:        importFromDir,
 		DocsDir:              docsDir,
+		DocsHTMLDir:          docsHTMLDir,
 		DocsExportDir:        docsExportDir,
 		BackupProvider:       backupProvider,
 		BackupBucket:         backupBucket,

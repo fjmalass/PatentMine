@@ -22,6 +22,7 @@ usage:
   patentmine uspto-manage       manage the patents/XML cache directory (list, archive, clean)
   patentmine clean-data         remove local database, logs, runtime files, and patent cache
   patentmine ctl-secrets        manage controller-only credential keyring (list, check, set, copy, ...)
+  patentmine docs-html          render docs/*.md into linked HTML pages (default: ./docs-html)
   patentmine check-connectivity check configured external service connectivity
   patentmine lookup             look up a patent by USPTO application number
   patentmine draft              draft applications / office-action responses and render .docx
@@ -63,6 +64,8 @@ func run(args []string) int {
 		return runCleanData(args[1:])
 	case "ctl-secrets":
 		return runCtlSecrets(args[1:])
+	case "docs-html":
+		return runDocsHTML(args[1:])
 	case "check-connectivity":
 		return runCheck(args[1:])
 	case "lookup":

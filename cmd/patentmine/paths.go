@@ -21,6 +21,7 @@ func runPaths(_ []string) int {
 	fmt.Printf("LOGS=%s\n", cfg.LogsDir)
 	fmt.Printf("PATENTS=%s\n", cfg.PatentsDir)
 	fmt.Printf("DOCS=%s\n", cfg.DocsDir)
+	fmt.Printf("DOCS_HTML=%s\n", cfg.DocsHTMLDir)
 	fmt.Printf("CREDENTIALS=%s\n", config.CredentialsDir())
 	return 0
 }
