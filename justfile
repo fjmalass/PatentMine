@@ -51,6 +51,7 @@ howto:
       just smoke-api          Run temporary API smoke check
 
     SECRETS (controller-only — ~/.ssh/patentmine/ctl/keyring.json)
+      just ctl-secrets-tui                                        Interactive TUI for managing keys
       just ctl-secrets-keyring-list                               List registered keys & expiry state
       just ctl-secrets-keyring-check                              Check perms, hashes, and expiry
       just ctl-secrets-keyring-set --entry <e> --expires 1y --confirm-value <e>

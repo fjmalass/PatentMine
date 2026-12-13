@@ -26,6 +26,7 @@ Write and copy commands preview by default; pass --confirm-value <expected> to a
 --dry-run always previews (outranks --confirm-value). --force is refused.
 
 usage:
+  patentmine ctl-secrets tui
   patentmine ctl-secrets keyring-list [--json]
   patentmine ctl-secrets keyring-check [--json]
   patentmine ctl-secrets keyring-set --entry <name> [--expires YYYY-MM-DD|30d|1y|never] [--confirm-value <name>] [--dry-run] [--show-secrets]
@@ -49,6 +50,11 @@ func runCtlSecrets(args []string) int {
 		}
 	}
 	switch args[0] {
+	case "tui":
+		if err := keyring.RunTUI(config.CredentialsDir()); err != nil {
+			return fail(err)
+		}
+		return 0
 	case "keyring-list":
 		return runSecretsKeyringList(args[1:])
 	case "keyring-check":

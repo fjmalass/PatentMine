@@ -11,6 +11,12 @@
 #   - Secrets are never passed in command-line arguments and never printed unless --show-secrets.
 
 [group("6 · Secrets (ctl)")]
+[doc("Launch the interactive controller keyring TUI (set/rotate hidden, expiry, clipboard copy with 45s auto-clear, retire, audit history, health check).")]
+[script]
+ctl-secrets-tui:
+    ${PATENTMINE} ctl-secrets tui
+
+[group("6 · Secrets (ctl)")]
 [doc("List all registered controller keyring entries with status, key_id, created date, expiry state, and version count (never prints values).")]
 [script]
 ctl-secrets-keyring-list *args:

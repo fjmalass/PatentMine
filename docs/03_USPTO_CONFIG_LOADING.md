@@ -40,77 +40,42 @@ At startup, PatentMine loads configuration from the shell environment and from
 3. `$PATENTMINE_HOME/.env`, where `PATENTMINE_HOME` defaults to the user's
    config directory plus `patentmine`.
 
-If a variable is already set in the shell, the `.env` value does not overwrite
-it. This lets you temporarily override a saved setup for one terminal session.
+### 1.2 Controller Keyring (recommended — no secrets in `.env`)
 
-`.env` values support simple `${VAR}` expansion, which is useful for keeping a
-single credentials directory variable:
-
-```dotenv
-PATENTMINE_CREDENTIALS_DIR=~/.ssh/patentmine
-PATENTMINE_USPTO_API_KEY=file:${PATENTMINE_CREDENTIALS_DIR}/uspto_odp_key
-PATENTMINE_SOURCE_MODE=uspto-first
-```
-
-### 1.2 Direct value
+Store all credentials in the controller keyring (`~/.ssh/patentmine/ctl/keyring.json`,
+mode `0600`). The keyring takes precedence over `.env` and shell environment
+variables so rotating a key is never silently shadowed by a stale `.env` entry.
 
 ```bash
-export PATENTMINE_USPTO_API_KEY=ABCDEFGHIJ1234567890
+# Manage all keys interactively:
+just ctl-secrets-tui
+
+# Or record/rotate one key from the CLI (hidden prompt):
+just ctl-secrets-keyring-set --entry uspto.odp.api_key --expires 1y --confirm-value uspto.odp.api_key
+
+# Migrate existing keys out of .env into the keyring:
+just ctl-secrets-keyring-import-env --confirm-value import
 ```
 
-This is fine for one-off testing, but it leaves the secret in shell history or
-process environment. Use `file:` for regular use.
+### 1.3 Minimal non-secret `.env`
 
-### 1.3 `file:` indirection (recommended)
-
-`file:` makes PatentMine read the key from a file on disk instead of carrying
-it through process environment. `~/` is expanded to `$HOME`, and whitespace is
-trimmed from the file contents.
-
-Create the key file:
-
-```bash
-mkdir -p ~/.ssh/patentmine
-printf '%s\n' 'ABCDEFGHIJ1234567890' > ~/.ssh/patentmine/uspto_odp_key
-chmod 600 ~/.ssh/patentmine/uspto_odp_key
-```
-
-Use it directly from the shell:
-
-```bash
-export PATENTMINE_USPTO_API_KEY=file:~/.ssh/patentmine/uspto_odp_key
-```
-
-The file should contain only the key (whitespace trimmed). This is the
-shape `.env` uses out of the box:
-
-```dotenv
-# .env
-PATENTMINE_CREDENTIALS_DIR=~/.ssh/patentmine
-PATENTMINE_USPTO_API_KEY=file:${PATENTMINE_CREDENTIALS_DIR}/uspto_odp_key
-```
-
-### 1.4 Full minimal `.env`
-
-For a USPTO-first workstation setup, use:
+Keep `.env` for non-secret settings only:
 
 ```dotenv
 PATENTMINE_HOME=~/.config/patentmine
-PATENTMINE_CREDENTIALS_DIR=~/.ssh/patentmine
-PATENTMINE_USPTO_API_KEY=file:${PATENTMINE_CREDENTIALS_DIR}/uspto_odp_key
 PATENTMINE_SOURCE_MODE=uspto-first
 ```
 
 `PATENTMINE_HOME` is optional. Set it only when you want the database, socket,
 logs, activity journal, and exports under a specific directory.
 
-### 1.5 Verifying
+### 1.4 Verifying
 
 The daemon logs `service check uspto connected` when the startup probe
-succeeds. From a running daemon you can also run:
+succeeds. You can also run:
 
 ```bash
-patentmine check uspto
+just check-uspto
 ```
 
 which prints the resolved status code, request/response bytes, and the

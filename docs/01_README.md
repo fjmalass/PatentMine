@@ -500,36 +500,22 @@ For the full operational reference, see [`03_USPTO_CONFIG_LOADING.md`](./03_USPT
 
 ### 8.1 Configure the USPTO API key
 
-PatentMine reads the USPTO key from `PATENTMINE_USPTO_API_KEY`.
-
-Direct environment variable:
+Store API keys in the **controller keyring** (`~/.ssh/patentmine/ctl/keyring.json`, mode `0600`) rather than in `.env` or shell environment variables:
 
 ```bash
-export PATENTMINE_USPTO_API_KEY=YOUR_USPTO_ODP_KEY
+# Interactive TUI for managing all keys:
+just ctl-secrets-tui
+
+# Or via CLI (hidden prompt, preview by default):
+just ctl-secrets-keyring-set --entry uspto.odp.api_key --expires 1y --confirm-value uspto.odp.api_key
 ```
 
-Recommended file-based setup:
-
-```bash
-mkdir -p ~/.ssh/patentmine
-printf '%s\n' 'YOUR_USPTO_ODP_KEY' > ~/.ssh/patentmine/uspto_odp_key
-chmod 600 ~/.ssh/patentmine/uspto_odp_key
-```
-
-Then put this in `.env`, `~/.ssh/patentmine/.env`, or `~/.config/patentmine/.env`:
-
-```dotenv
-PATENTMINE_CREDENTIALS_DIR=~/.ssh/patentmine
-PATENTMINE_USPTO_API_KEY=file:${PATENTMINE_CREDENTIALS_DIR}/uspto_odp_key
-PATENTMINE_SOURCE_MODE=uspto-first
-```
-
-Config files are loaded in this order: project `.env`, then `~/.ssh/patentmine/.env`, then the PatentMine home `.env`. Existing shell variables win over `.env` values. `file:` entries are read at startup, whitespace is trimmed, and `${VAR}` references are expanded.
+Keep `.env` for **non-secret** settings only (such as `PATENTMINE_SOURCE_MODE=uspto-first`). The keyring always takes precedence over `.env` / shell variables so rotating a key in the keyring is never silently shadowed.
 
 Verify the key:
 
 ```bash
-patentmine check uspto
+just check-uspto
 ```
 
 ### 8.2 Choose the source policy
