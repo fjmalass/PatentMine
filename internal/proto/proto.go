@@ -93,6 +93,9 @@ const (
 	MethodDocsList                   Method = "docs.list"
 	MethodDocsGet                    Method = "docs.get"
 	MethodDocsRenderHTML             Method = "docs.render_html"
+	MethodBackupStatus               Method = "backup.status"
+	MethodBackupRun                  Method = "backup.run"
+	MethodBackupList                 Method = "backup.list"
 
 	// Drafting subsystem: provisional / non-provisional applications and
 	// office-action responses, rendered to .docx.

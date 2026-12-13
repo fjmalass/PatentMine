@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"patentmine/internal/ai"
+	"patentmine/internal/backupstore"
 	"patentmine/internal/config"
 	"patentmine/internal/crawl"
 	"patentmine/internal/domain"
@@ -81,9 +82,25 @@ func runServe(_ []string) int {
 	}
 	defer func() { _ = os.Remove(string(cfg.SocketPath)) }()
 
-	fmt.Printf("patentmine daemon %s listening on %s\n", appversion.String(), cfg.SocketPath)
-	telemetry.Logger.InfoContext(ctx, "daemon listening", slog.String("socket_path", string(cfg.SocketPath)))
+	backupMgr := &backupstore.Manager{
+		HostRole:   cfg.HostRole,
+		BackupsDir: filepath.Join(string(cfg.HomeDir), "backups"),
+		HotBackup:  repo.Backup,
+		Remote: backupstore.NewB2Store(backupstore.B2Config{
+			Provider:     cfg.BackupProvider,
+			Bucket:       cfg.BackupBucket,
+			KeyID:        cfg.BackupB2KeyID,
+			Secret:       cfg.BackupB2Secret,
+			APIURL:       cfg.BackupB2APIURL,
+			RcloneRemote: cfg.BackupRcloneRemote,
+		}),
+	}
+
+	fmt.Printf("patentmine daemon %s (%s) listening on %s\n", appversion.String(), cfg.HostRole, cfg.SocketPath)
+	telemetry.Logger.InfoContext(ctx, "daemon listening", slog.String("host_role", cfg.HostRole), slog.String("socket_path", string(cfg.SocketPath)))
 	if err := rpc.NewServer(eng, cfg.USPTOAPIKey != "",
+		rpc.WithHostRole(cfg.HostRole),
+		rpc.WithBackupManager(backupMgr),
 		rpc.WithActivityLogsDir(string(cfg.LogsDir)),
 		rpc.WithBackupConfigured(cfg.BackupConfigured())).Serve(ctx, ln); err != nil {
 		telemetry.Logger.ErrorContext(ctx, "rpc server stopped with error", slog.String("error", err.Error()))

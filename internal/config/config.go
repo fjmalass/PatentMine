@@ -17,6 +17,10 @@ import (
 const (
 	// EnvHome overrides the home directory; useful for tests and isolation.
 	EnvHome = "PATENTMINE_HOME"
+	// HostRoleCtl identifies a controller/workstation host (default).
+	HostRoleCtl = "ctl"
+	// HostRoleVPS identifies a deployed server/VPS host.
+	HostRoleVPS = "vps"
 	// BackupProviderB2 is the Backblaze B2 provider identifier used in config.
 	BackupProviderB2 = "b2"
 	// DefaultBackupRcloneRemote is the remote name used when none is configured.
@@ -43,6 +47,7 @@ func (p Path) String() string { return string(p) }
 
 // Config holds the resolved paths the process needs.
 type Config struct {
+	HostRole             string            // Host role: "ctl" (controller/workstation) or "vps" (deployed server).
 	HomeDir              Path              // Base directory; created if absent.
 	DBPath               Path              // SQLite database file.
 	LogsDir              Path              // Runtime logs and activity directory.
@@ -413,7 +418,18 @@ func Load() (Config, error) {
 		_ = os.MkdirAll(importFromDir, dirPerm)
 	}
 
+	hostRole := strings.ToLower(strings.TrimSpace(os.Getenv("PATENTMINE_HOST_ROLE")))
+	switch hostRole {
+	case "", HostRoleCtl:
+		hostRole = HostRoleCtl
+	case HostRoleVPS:
+		hostRole = HostRoleVPS
+	default:
+		return Config{}, fmt.Errorf("config: invalid PATENTMINE_HOST_ROLE %q (want %q or %q)", hostRole, HostRoleCtl, HostRoleVPS)
+	}
+
 	return Config{
+		HostRole:             hostRole,
 		HomeDir:              Path(home),
 		DBPath:               Path(filepath.Join(home, dbFileName)),
 		LogsDir:              Path(logsDir),

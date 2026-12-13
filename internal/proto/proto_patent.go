@@ -7,6 +7,7 @@ import "patentmine/internal/domain"
 type PingResult struct {
 	Pong             bool   `json:"pong"`
 	Version          string `json:"version"`
+	HostRole         string `json:"host_role,omitempty"`
 	USPTOConfigured  bool   `json:"uspto_configured"`
 	BackupConfigured bool   `json:"backup_configured"`
 }

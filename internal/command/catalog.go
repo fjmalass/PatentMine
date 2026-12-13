@@ -196,6 +196,12 @@ const (
 
 	// Orphans pane: patents in DB with no project membership.
 	OpenOrphans ID = "patent.orphan-list"
+
+	// Backup & remote backup-store (e.g., Backblaze B2) — executed on the daemon.
+	BackupStatus ID = "backup.status"
+	BackupRun    ID = "backup.run"
+	BackupPush   ID = "backup.push"
+	BackupList   ID = "backup.list"
 )
 
 // listScopes are the scopes that behave as scrollable lists.
@@ -228,5 +234,6 @@ func Default() (*Registry, error) {
 	cmds = append(cmds, docsCommands()...)
 	cmds = append(cmds, draftingCommands()...)
 	cmds = append(cmds, renewalCommands()...)
+	cmds = append(cmds, backupCommands()...)
 	return NewRegistry(cmds...)
 }

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"patentmine/internal/backupstore"
 	"patentmine/internal/engine"
 	"patentmine/internal/proto"
 	"patentmine/internal/store"
@@ -34,6 +35,8 @@ type Server struct {
 	handlers         map[proto.Method]handlerFunc
 	usptoConfigured  bool
 	backupConfigured bool
+	hostRole         string
+	backupManager    *backupstore.Manager
 	activityLogsDir  string
 	clientMetrics    sync.Map // component string → proto.MetricsSnapshot
 }
@@ -53,6 +56,18 @@ func WithBackupConfigured(configured bool) Option {
 	return func(s *Server) { s.backupConfigured = configured }
 }
 
+// WithHostRole sets the daemon's host role ("ctl" or "vps") reported to thin
+// clients so they can enforce role-appropriate UI and operations.
+func WithHostRole(role string) Option {
+	return func(s *Server) { s.hostRole = role }
+}
+
+// WithBackupManager wires daemon-side hot backup and remote backup-store
+// operations (e.g., Backblaze B2) over RPC.
+func WithBackupManager(mgr *backupstore.Manager) Option {
+	return func(s *Server) { s.backupManager = mgr }
+}
+
 // NewServer wires the dispatch table for an engine.
 func NewServer(eng *engine.Engine, usptoConfigured bool, opts ...Option) *Server {
 	s := &Server{engine: eng, usptoConfigured: usptoConfigured}
@@ -61,6 +76,9 @@ func NewServer(eng *engine.Engine, usptoConfigured bool, opts ...Option) *Server
 	}
 	s.handlers = map[proto.Method]handlerFunc{
 		proto.MethodPing:                         s.ping,
+		proto.MethodBackupStatus:                 s.backupStatus,
+		proto.MethodBackupRun:                    s.backupRun,
+		proto.MethodBackupList:                   s.backupList,
 		proto.MethodPatentGet:                    s.patentGet,
 		proto.MethodAllAssigneesHistory:          s.allAssigneesHistory,
 		proto.MethodPatentClassificationStats:    s.patentClassificationStats,
@@ -378,9 +396,14 @@ func decodeParams[T any](raw json.RawMessage) (T, error) {
 // --- handlers ---
 
 func (s *Server) ping(context.Context, json.RawMessage) (any, error) {
+	role := s.hostRole
+	if role == "" {
+		role = "ctl"
+	}
 	return proto.PingResult{
 		Pong:             true,
 		Version:          appversion.String(),
+		HostRole:         role,
 		USPTOConfigured:  s.usptoConfigured,
 		BackupConfigured: s.backupConfigured,
 	}, nil

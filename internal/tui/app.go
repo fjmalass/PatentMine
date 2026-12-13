@@ -11,12 +11,10 @@
 package tui
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -59,9 +57,10 @@ type busEventMsg struct{ event proto.Event }
 // eventsClosedMsg signals that the daemon event stream ended.
 type eventsClosedMsg struct{}
 
-// pingLoadedMsg carries the daemon's reported build version.
+// pingLoadedMsg carries the daemon's reported build version and host role.
 type pingLoadedMsg struct {
 	version          string
+	hostRole         string
 	usptoConfigured  bool
 	backupConfigured bool
 	sourceMode       string
@@ -146,6 +145,10 @@ var appHandlers = map[command.ID]appHandler{
 	command.DocsOpen:                   (*App).cmdDocs,
 	command.DocsShow:                   (*App).cmdDocsShow,
 	command.DocsBrowser:                (*App).cmdDocsBrowser,
+	command.BackupStatus:               (*App).cmdBackupStatus,
+	command.BackupRun:                  (*App).cmdBackupRun,
+	command.BackupPush:                 (*App).cmdBackupPush,
+	command.BackupList:                 (*App).cmdBackupList,
 	command.OpenPatentNote:             (*App).cmdOpenPatentNote,
 	command.JumpMode:                   (*App).cmdJumpMode,
 	command.CloseOverlay:               (*App).cmdCloseOverlay,
@@ -313,6 +316,7 @@ type App struct {
 	lastProjectID domain.ProjectID
 	tuiVersion    string
 	daemonVersion string
+	hostRole      string
 	openURL       func(string) error
 	notes         *notesAccumulator
 	logger        *slog.Logger
@@ -473,7 +477,11 @@ func (a *App) activeDaemonString() string {
 	if a.daemonVersion == "unavailable" {
 		return "Daemon: " + a.serviceConnectionLabel(serviceFailed)
 	}
-	return "Daemon: " + a.serviceConnectionLabel(serviceConnected)
+	role := a.hostRole
+	if role == "" {
+		role = config.HostRoleCtl
+	}
+	return "Daemon: " + a.serviceConnectionLabel(serviceConnected) + " (" + role + ")"
 }
 
 func (a *App) serviceConnectionLabel(state serviceConnectionState) string {
@@ -600,8 +608,7 @@ func (a *App) Init() tea.Cmd {
 func (a *App) checkServiceConnections() tea.Cmd {
 	apiKey := a.usptoAPIKey
 	backupConfigured := a.backupConfigured
-	backupRemote := a.backupRemote
-	backupBucket := a.backupBucket
+	client := a.client
 	return func() tea.Msg {
 		key := strings.TrimSpace(apiKey)
 		var uspto serviceConnectionState
@@ -639,7 +646,7 @@ func (a *App) checkServiceConnections() tea.Cmd {
 				a.observeServiceCheck("uspto", uspto, usptoInfo)
 			}
 		}
-		backup, backupInfo := checkBackupConnection(backupConfigured, backupRemote, backupBucket)
+		backup, backupInfo := checkBackupConnectionViaDaemon(client, backupConfigured)
 		a.observeServiceCheck("backup", backup, backupInfo)
 		return serviceConnectionLoadedMsg{
 			uspto:      uspto,
@@ -718,32 +725,42 @@ func attrsToAny(attrs []slog.Attr) []any {
 	return out
 }
 
-func checkBackupConnection(configured bool, remote, bucket string) (serviceConnectionState, serviceCheckInfo) {
-	if !configured || strings.TrimSpace(bucket) == "" {
-		return serviceNoKey, serviceCheckInfo{}
+// checkBackupConnectionViaDaemon asks the daemon over RPC to verify remote
+// backup-store connectivity. Thin clients never read backup credentials or
+// shell out to rclone directly — the daemon owns secrets and backup-store I/O.
+func checkBackupConnectionViaDaemon(client *rpc.Client, configured bool) (serviceConnectionState, serviceCheckInfo) {
+	if client == nil {
+		if !configured {
+			return serviceNoKey, serviceCheckInfo{}
+		}
+		return serviceChecking, serviceCheckInfo{}
 	}
-	if strings.TrimSpace(remote) == "" {
-		remote = config.DefaultBackupRcloneRemote
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, config.RcloneExecutable, config.RcloneListDirCommand, remote+":"+bucket)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	var res proto.BackupStatusResult
+	if err := client.Call(ctx, proto.MethodBackupStatus, nil, &res); err != nil {
 		return serviceFailed, serviceCheckInfo{
-			Duration:      time.Since(start),
-			RequestBytes:  int64(len(remote) + len(bucket)),
-			ResponseBytes: int64(stdout.Len() + stderr.Len()),
-			Err:           err.Error(),
+			Duration: time.Since(start),
+			Err:      err.Error(),
 		}
 	}
-	return serviceConnected, serviceCheckInfo{
-		Duration:      time.Since(start),
-		RequestBytes:  int64(len(remote) + len(bucket)),
-		ResponseBytes: int64(stdout.Len() + stderr.Len()),
+	if !res.RemoteConfigured {
+		return serviceNoKey, serviceCheckInfo{
+			Duration: time.Since(start),
+			Message:  res.RemoteMessage,
+		}
+	}
+	if res.RemoteConnected {
+		return serviceConnected, serviceCheckInfo{
+			Duration: time.Since(start),
+			Message:  res.RemoteMessage,
+		}
+	}
+	return serviceFailed, serviceCheckInfo{
+		Duration: time.Since(start),
+		Message:  res.RemoteMessage,
+		Err:      res.RemoteMessage,
 	}
 }
 
@@ -776,6 +793,7 @@ func (a *App) fetchPing() tea.Cmd {
 		}
 		return pingLoadedMsg{
 			version:          res.Version,
+			hostRole:         res.HostRole,
 			usptoConfigured:  res.USPTOConfigured,
 			backupConfigured: res.BackupConfigured,
 			sourceMode:       modeRes.Mode,
@@ -1508,12 +1526,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		loading := overlay.NewLoading(a.theme, m.JobIDs, title, isLookup).WithErrors(m.Errors)
 		a.overlays = append(a.overlays, loading)
 		return a, loading.Init()
+	case backupStatusLoadedMsg:
+		return a.handleBackupStatusLoaded(m)
+	case backupRunCompletedMsg:
+		return a.handleBackupRunCompleted(m)
+	case backupListLoadedMsg:
+		return a.handleBackupListLoaded(m)
 	case pingLoadedMsg:
 		if m.err != nil {
 			a.daemonVersion = "unavailable"
 			return a, nil
 		}
 		a.daemonVersion = m.version
+		a.hostRole = m.hostRole
 		a.usptoConfigured = m.usptoConfigured
 		a.backupConfigured = m.backupConfigured
 		a.sourceMode = m.sourceMode
