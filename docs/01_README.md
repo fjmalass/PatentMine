@@ -417,13 +417,13 @@ OLLAMA_HOST=http://localhost:11434
 > [!TIP]
 > If you choose the local **Ollama** provider, you can run the automated helper task to install the Ollama daemon and download the `mistral` model in one command:
 > ```bash
-> cargo make ollama-setup
+> just ollama-setup
 > ```
 
 #### Step 2: Open a Patent in the Detail View
 1. Start the TUI by running:
    ```bash
-   cargo make run-tui
+   just run-tui
    ```
 2. Navigate the patent catalog list using the arrow keys or `j`/`k`.
 3. Press `Enter` or `l` on a selected patent to open the **Detail View**.
@@ -487,8 +487,8 @@ OLLAMA_HOST=http://localhost:11434
 
 ### Automation & Deployment
 Automate your local AI setups using `cargo-make` commands:
-* **`cargo make ollama-setup`**: Automated setup that checks/installs Ollama on Linux, registers the daemon via systemctl, and pulls the `mistral` model.
-* **`cargo make ollama-update`**: Updates the local Ollama binary and pulls/refreshes the `mistral` model.
+* **`just ollama-setup`**: Automated setup that checks/installs Ollama on Linux, registers the daemon via systemctl, and pulls the `mistral` model.
+* **`just ollama-update`**: Updates the local Ollama binary and pulls/refreshes the `mistral` model.
 
 ---
 
@@ -703,9 +703,9 @@ Launch CLI operations using the `patentmine` binary:
 * `patentmine expiration-date [options] <number>` : Compute the statutory U.S. patent expiration date (20-year term from the earliest-term filing date, plus PTA/PTE, capped by any terminal disclaimer), persist it, and compare it against the Google Patents estimate. Options: `-source uspto|google|both` (default `both`), `-refresh` to re-fetch application metadata from the USPTO live API. See [`09_EXPIRATION_DATE.md`](./09_EXPIRATION_DATE.md).
 * `patentmine version` : Print the current system build version.
 
-You can also execute lookups from the command line using `cargo make`:
-* **`cargo make check-uspto`**: Verify your API key configuration and USPTO ODP connectivity.
-* **`cargo make lookup <number>`**: Perform a broad search lookup directly from the command line (e.g. `cargo make lookup US20230021336A1`).
+You can also execute lookups from the command line using `just`:
+* **`just check-uspto`**: Verify your API key configuration and USPTO ODP connectivity.
+* **`just lookup <number>`**: Perform a broad search lookup directly from the command line (e.g. `just lookup US20230021336A1`).
 * **`makers expiration-date <number>`**: Compute and compare a patent's estimated expiration date from the command line (e.g. `makers expiration-date US14558776`, or `makers expiration-date -refresh US14558776` to force a live USPTO re-fetch).
 
 ### TUI Keyboard Shortcuts

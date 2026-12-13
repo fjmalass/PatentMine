@@ -212,7 +212,7 @@ type DraftAIResult struct {
 func (e *Engine) DraftSection(ctx context.Context, in DraftAIInput) (res DraftAIResult, err error) {
 	defer e.observeDuration("engine.draft_section_ai", time.Now(), &err)
 	if e.drafter == nil {
-		return DraftAIResult{}, errors.New("engine: no AI drafter configured; set up Ollama (cargo make ollama-setup) or a Gemini API key and restart the daemon")
+		return DraftAIResult{}, errors.New("engine: no AI drafter configured; set up Ollama (just ollama-setup) or a Gemini API key and restart the daemon")
 	}
 	d, err := e.repo.Draft(ctx, in.Draft)
 	if err != nil {

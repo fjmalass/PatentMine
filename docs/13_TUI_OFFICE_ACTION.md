@@ -193,9 +193,9 @@ Selection is configured by environment variables:
 Provision the local path once:
 
 ```bash
-cargo make ollama-setup     # installs Ollama + pulls the model
+just ollama-setup     # installs Ollama + pulls the model
 # or, aliased for drafting:
-cargo make draft-setup
+just draft-setup
 ```
 
 > [!TIP]
@@ -244,9 +244,9 @@ Prosecution-matter workspace: `matter.document.import` / `.list` / `.rename` /
 
 ### cargo-make
 
-`cargo make draft <args>` forwards to the CLI; `cargo make draft-setup`
-provisions the local AI path; `cargo make draft-demo` runs an end-to-end smoke
-(`PROJECT_ID=p-123 cargo make draft-demo`).
+`just draft <args>` forwards to the CLI; `just draft-setup`
+provisions the local AI path; `just draft-demo` runs an end-to-end smoke
+(`PROJECT_ID=p-123 just draft-demo`).
 
 ---
 

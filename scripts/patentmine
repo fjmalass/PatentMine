@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs ./bin/patentmine built from this checkout through scripts/build-program.
+# Rebuilds only when source inputs or the git version stamp changed.
+set -e
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+"${SCRIPT_DIR}/build-program" patentmine
+exec "${SCRIPT_DIR}/../bin/patentmine" "$@"

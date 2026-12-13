@@ -212,7 +212,7 @@ func reportDaemonVersion(client *rpc.Client) {
 	}
 	fmt.Fprintf(os.Stderr, "[Connected to active daemon — version: %s]\n", pong.Version)
 	if cli := version.String(); pong.Version != cli {
-		fmt.Fprintf(os.Stderr, "[WARNING: CLI version %q differs from daemon %q — run `cargo make restart-daemon` to load the latest code]\n", cli, pong.Version)
+		fmt.Fprintf(os.Stderr, "[WARNING: CLI version %q differs from daemon %q — run `just restart-daemon` to load the latest code]\n", cli, pong.Version)
 	}
 }
 

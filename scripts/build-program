@@ -1,0 +1,55 @@
+#!/bin/sh
+# Builds ./bin/<program> from ./cmd/<program> with this checkout's git version
+# stamp, replacing ./bin/<program> only when the compiled bytes differ.
+# Skips `go build` completely when ./bin/<program> exists, its stamp matches
+# the current git version + Go toolchain, and no input in BUILD_INPUTS is newer
+# than the stamp.
+#
+# Usage: scripts/build-program patentmine [grantxmlreport ...]
+set -e
+
+REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+cd "${REPO_ROOT}"
+
+PM_DESCRIBE="$(git describe --always --dirty --tags 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo dev)"
+PM_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+PM_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+PM_LDFLAGS="-X patentmine/internal/version.Describe=${PM_DESCRIBE} -X patentmine/internal/version.Commit=${PM_COMMIT} -X patentmine/internal/version.Branch=${PM_BRANCH}"
+
+LOCK=bin/.build-program.lock
+LOCK_STALE_MINUTES=5
+LOCK_WAIT_SECONDS=0.1
+mkdir -p bin
+until mkdir "${LOCK}" 2>/dev/null; do
+    if [ -n "$(find "${LOCK}" -maxdepth 0 -mmin +${LOCK_STALE_MINUTES} 2>/dev/null)" ]; then
+        rmdir "${LOCK}" 2>/dev/null || true
+    fi
+    sleep "${LOCK_WAIT_SECONDS}"
+done
+trap 'rmdir "${LOCK}" 2>/dev/null' EXIT
+
+BUILD_INPUTS="cmd internal templates web go.mod go.sum"
+inputs=""
+for input in ${BUILD_INPUTS}; do
+    if [ -e "${input}" ]; then
+        inputs="${inputs} ${input}"
+    fi
+done
+build_key="${PM_DESCRIBE} ${PM_COMMIT} ${PM_BRANCH} $(go env GOVERSION GOOS GOARCH CGO_ENABLED | tr '\n' ' ')"
+
+for program in "$@"; do
+    target="bin/${program}"
+    built="bin/.${program}.build"
+    stamp="bin/.${program}.stamp"
+    if [ -x "${target}" ] && [ -f "${stamp}" ] && [ "$(cat "${stamp}")" = "${build_key}" ] &&
+        [ -z "$(find ${inputs} -newer "${stamp}" -print -quit)" ]; then
+        continue
+    fi
+    printf '%s' "${build_key}" > "${stamp}.next"
+    go build -ldflags "${PM_LDFLAGS}" -o "${built}" "./cmd/${program}"
+    if ! cmp -s "${built}" "${target}" 2>/dev/null; then
+        cp "${built}" "${target}.new"
+        mv -f "${target}.new" "${target}"
+    fi
+    mv -f "${stamp}.next" "${stamp}"
+done

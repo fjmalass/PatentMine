@@ -121,8 +121,8 @@ engine, not the TUI.
 ```bash
 patentmine expiration-date --json US11611785B2
 patentmine deadlines --json
-cargo make expiration-date -- --json US11611785B2
-cargo make deadlines -- --json
+just expiration-date --json US11611785B2
+just deadlines --json
 ```
 
 ### Database Integration & Continuity Warn

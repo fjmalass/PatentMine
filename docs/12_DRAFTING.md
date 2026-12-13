@@ -123,7 +123,7 @@ the provider choice matters. Both providers satisfy `ai.Drafter`
 (`PATENTMINE_AI_PROVIDER`, `GEMINI_API_KEY`, `OLLAMA_HOST`/`OLLAMA_MODEL`).
 Run **local Ollama** for privileged/pre-publication drafting and opt into
 **cloud Gemini** for published matters. Install the local path with
-`cargo make ollama-setup` (or `cargo make draft-setup`).
+`just ollama-setup` (or `just draft-setup`).
 
 > The tool drafts; the practitioner reviews, signs, and is responsible. AI text
 > carries provenance (`ai_provider`/`ai_model`) and is never finalized for you.
@@ -133,7 +133,7 @@ Run **local Ollama** for privileged/pre-publication drafting and opt into
 ## 4. Using it from the CLI
 
 Drafting runs in the engine daemon, so start it first: `patentmine serve`
-(or `cargo make start-daemon`). Create the project in the TUI or web API, then:
+(or `just start-daemon`). Create the project in the TUI or web API, then:
 
 ```bash
 # Draft a provisional first application
@@ -156,7 +156,7 @@ patentmine draft new --project p-123 --kind oa-response --oa oa-...
 patentmine draft export --id d-...
 ```
 
-Via cargo-make: `cargo make draft new --project p-123 --kind provisional --title "X"`.
+Via just: `just draft new --project p-123 --kind provisional --title "X"`.
 
 Rendered .docx files land under the configured docs export base
 (`PATENTMINE_DOCS_EXPORT_DIR`, default `$HOME/exports`; the legacy

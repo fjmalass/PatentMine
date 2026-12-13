@@ -153,7 +153,7 @@ func (o *OllamaAnalyzer) IsConfigured() (bool, string) {
 	resp, err := pingClient.Get(o.host)
 	if err != nil {
 		return false, fmt.Sprintf("Local Ollama daemon is unreachable on %s.\n"+
-			"1. Run 'cargo make ollama-setup' in your terminal to install Ollama and download the '%s' model.\n"+
+			"1. Run 'just ollama-setup' in your terminal to install Ollama and download the '%s' model.\n"+
 			"2. Ensure the Ollama background daemon or desktop app is running.", o.host, o.model)
 	}
 	_ = resp.Body.Close()
@@ -180,7 +180,7 @@ func (o *OllamaAnalyzer) IsConfigured() (bool, string) {
 					}
 					if !found {
 						return false, fmt.Sprintf("Ollama is running, but the '%s' model is not pulled.\n"+
-							"Run 'cargo make ollama-setup' or 'ollama pull %s' in your terminal to fetch it.", o.model, o.model)
+							"Run 'just ollama-setup' or 'ollama pull %s' in your terminal to fetch it.", o.model, o.model)
 					}
 				}
 			}

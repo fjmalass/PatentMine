@@ -11,6 +11,7 @@ import (
 	"patentmine/internal/ai"
 	"patentmine/internal/crawl"
 	"patentmine/internal/domain"
+	"patentmine/internal/keyring"
 )
 
 const (
@@ -252,6 +253,16 @@ func Load() (Config, error) {
 	resolveFileRefs(secretKeys)
 	_ = os.MkdirAll(CredentialsDir(), 0o700)
 
+	// Load controller-only keyring as fallback for any credential not explicitly
+	// provided via environment variables or .env.
+	ctlKeyring, _, _ := keyring.LoadOrEmpty(keyring.KeyringPath(CredentialsDir()))
+	keyringValue := func(entry string) string {
+		if ctlKeyring == nil {
+			return ""
+		}
+		return ctlKeyring.PrimaryValue(entry)
+	}
+
 	logsDir := filepath.Join(home, logsDirName)
 	if err := os.MkdirAll(logsDir, dirPerm); err != nil {
 		return Config{}, fmt.Errorf("config: create logs dir %q: %w", logsDir, err)
@@ -262,7 +273,7 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: create patents dir %q: %w", patentsDir, err)
 	}
 
-	usptoKey := os.Getenv("PATENTMINE_USPTO_API_KEY")
+	usptoKey := firstNonEmpty(os.Getenv("PATENTMINE_USPTO_API_KEY"), keyringValue("uspto.odp.api_key"))
 	epoOPSBaseURL := os.Getenv("PATENTMINE_EPO_OPS_BASE_URL")
 	if epoOPSBaseURL == "" {
 		epoOPSBaseURL = "https://ops.epo.org/3.2"
@@ -271,12 +282,12 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid PATENTMINE_SOURCE_MODE: %w", err)
 	}
-	geminiKey := os.Getenv("GEMINI_API_KEY")
+	geminiKey := firstNonEmpty(os.Getenv("GEMINI_API_KEY"), keyringValue("ai.gemini.api_key"))
 	geminiModel := os.Getenv("GEMINI_MODEL")
 	if geminiModel == "" {
 		geminiModel = ai.DefaultGeminiModel
 	}
-	openaiKey := os.Getenv("OPENAI_API_KEY")
+	openaiKey := firstNonEmpty(os.Getenv("OPENAI_API_KEY"), keyringValue("ai.openai.api_key"))
 	openaiModel := os.Getenv("OPENAI_MODEL")
 	if openaiModel == "" {
 		openaiModel = "gpt-4o-mini"
@@ -333,11 +344,13 @@ func Load() (Config, error) {
 		os.Getenv("PATENTMINE_BACKUP_B2_KEY_ID"),
 		os.Getenv("PATENTMINE_BACKUP_ACCESS_KEY_ID"),
 		os.Getenv("B2_APPLICATION_KEY_ID"),
+		keyringValue("backup.b2.key_id"),
 	)
 	backupB2Secret := firstNonEmpty(
 		os.Getenv("PATENTMINE_BACKUP_B2_SECRET"),
 		os.Getenv("PATENTMINE_BACKUP_SECRET_ACCESS_KEY"),
 		os.Getenv("B2_APPLICATION_KEY"),
+		keyringValue("backup.b2.secret"),
 	)
 	backupB2APIURL := os.Getenv("PATENTMINE_BACKUP_B2_API_URL")
 	if backupB2APIURL == "" {
@@ -394,8 +407,8 @@ func Load() (Config, error) {
 		PIDPath:              Path(filepath.Join(home, pidFileName)),
 		SocketPath:           Path(filepath.Join(home, socketFileName)),
 		USPTOAPIKey:          usptoKey,
-		EPOOPSConsumerKey:    os.Getenv("PATENTMINE_EPO_OPS_CONSUMER_KEY"),
-		EPOOPSConsumerSecret: os.Getenv("PATENTMINE_EPO_OPS_CONSUMER_SECRET"),
+		EPOOPSConsumerKey:    firstNonEmpty(os.Getenv("PATENTMINE_EPO_OPS_CONSUMER_KEY"), keyringValue("epo.ops.consumer_key")),
+		EPOOPSConsumerSecret: firstNonEmpty(os.Getenv("PATENTMINE_EPO_OPS_CONSUMER_SECRET"), keyringValue("epo.ops.consumer_secret")),
 		EPOOPSBaseURL:        epoOPSBaseURL,
 		SourceMode:           sourceMode,
 		GeminiAPIKey:         geminiKey,
@@ -424,7 +437,7 @@ func Load() (Config, error) {
 		ReminderSMTPHost:     os.Getenv("PATENTMINE_REMINDER_SMTP_HOST"),
 		ReminderSMTPPort:     reminderSMTPPort,
 		ReminderSMTPUser:     os.Getenv("PATENTMINE_REMINDER_SMTP_USER"),
-		ReminderSMTPPassword: os.Getenv("PATENTMINE_REMINDER_SMTP_PASSWORD"),
+		ReminderSMTPPassword: firstNonEmpty(os.Getenv("PATENTMINE_REMINDER_SMTP_PASSWORD"), keyringValue("reminder.smtp.password")),
 		ReminderEmailFrom:    os.Getenv("PATENTMINE_REMINDER_EMAIL_FROM"),
 		ReminderEmailTo:      os.Getenv("PATENTMINE_REMINDER_EMAIL_TO"),
 	}, nil
