@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 );
 
 INSERT INTO schema_meta (key, value)
-VALUES ('schema_version', '18')
+VALUES ('schema_version', '19')
 ON CONFLICT(key) DO NOTHING;
 
 -- record is the entity: a stable surrogate id (never changes) plus the unique
@@ -938,6 +938,9 @@ CREATE TABLE IF NOT EXISTS deadline (
     project_id       TEXT NOT NULL DEFAULT '',
     office_action_id TEXT NOT NULL DEFAULT '',
     title            TEXT NOT NULL DEFAULT '',
+    country          TEXT NOT NULL DEFAULT '',
+    authority        TEXT NOT NULL DEFAULT '',
+    annuity_year     INTEGER NOT NULL DEFAULT 0,
     window_opens     TEXT NOT NULL DEFAULT '',
     due_date         TEXT NOT NULL DEFAULT '',
     grace_ends       TEXT NOT NULL DEFAULT '',
@@ -948,6 +951,7 @@ CREATE TABLE IF NOT EXISTS deadline (
 
 CREATE INDEX IF NOT EXISTS idx_deadline_status_due ON deadline (status, due_date);
 CREATE INDEX IF NOT EXISTS idx_deadline_patent ON deadline (patent_number);
+CREATE INDEX IF NOT EXISTS idx_deadline_patent_country ON deadline (patent_number, country, kind);
 
 -- reminder_log dedupes sent reminders so a given deadline is reminded at most
 -- once per threshold per channel. subject keys the deadline (its id, or

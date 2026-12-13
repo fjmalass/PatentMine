@@ -207,6 +207,8 @@ func (s *Server) usptoExpirationCalculate(ctx context.Context, raw json.RawMessa
 		ComputedExpirationDate:   app.ComputedExpirationDate,
 		GoogleExpirationDate:     googleExpStr,
 		ComputedAt:               app.FetchedAt,
+		Parentage:                app.EarliestTermParentage,
+		ParentageChain:           app.EarliestTermChain,
 	}
 
 	// Populate earliest-term parent info when the earliest filing date comes from a parent patent.
@@ -235,6 +237,7 @@ func (s *Server) usptoExpirationCalculate(ctx context.Context, raw json.RawMessa
 		}
 	}
 
+	res.FillExplanation()
 	return res, nil
 }
 

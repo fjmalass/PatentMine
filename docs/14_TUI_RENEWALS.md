@@ -7,12 +7,61 @@ workspace) and shares the unified **deadline** model and the pluggable reminder
 engine documented there.
 
 > [!WARNING]
-> **This feature is in progress.** The maintenance-fee *date math* and the
-> reminder pipeline are implemented; how patents are *designated* for tracking
-> (and the surfaces to manage that set) are partially built. See
-> [§6 TODO](#6-todo). PatentMine is a **docketing assistant, not a docketing
-> system of record** — verify every date against the USPTO. This is not legal
-> advice.
+> PatentMine is a **docketing assistant, not a docketing system of record** —
+> verify every date against the USPTO, EPO, or the relevant national office.
+> This is not legal advice. See [§6 TODO](#6-todo) for remaining polish.
+
+---
+
+## The two clocks (simple)
+
+A patent has **two independent calendars**. Mixing them is how people miss fees
+or invent US dates on an EP file.
+
+| Clock | Question | Start date | What we store |
+|---|---|---|---|
+| **Expiration / term** | When does the right die? | Often an *earlier* filing (CON/CIP/DIV), not this grant | `record.expiration_date` + deadline `context` |
+| **Pay / keep-alive** | When is the next fee due? | US: *this* grant. EP/DE/FR/GB: *this* filing, month-end | `deadline` rows (`maintenance_fee` or `annuity`) |
+
+```mermaid
+flowchart TD
+  P["Patent in the DB"] --> Q{"Country?"}
+
+  Q -->|US granted utility| US["Pay clock: grant + 3.5 / 7.5 / 11.5 yr<br/>Term: earliest CON/CIP/DIV filing + 20 yr<br/>+ PTA + PTE, cap by terminal disclaimer<br/>Provisionals do not start the term"]
+  Q -->|EP pending| EPO["Pay clock: filing, year 3…20<br/>Due last day of filing-anniversary month"]
+  Q -->|EP granted| VAL{"Country validated?<br/>DE / FR / GB only"}
+  VAL -->|yes| NAT["EPO leftover years 3…grantYear-1<br/>+ national years from max firstYear, grantYear+1"]
+  VAL -->|no / potential| SKIP["Status only — not payable"]
+  Q -->|standalone DE / FR / GB| NAT2["That office calendar from this filing<br/>GB: grant required, first year 5"]
+
+  US --> D["deadline + context.explanation"]
+  EPO --> D
+  NAT --> D
+  NAT2 --> D
+  SKIP --> V["patent_validation row only"]
+```
+
+**Pay origin (due date)**
+
+- US maintenance → **this patent’s grant date**.
+- EPO / DE / FR / GB annuity → **this patent’s application/filing date**, due on
+  the last day of that month. Year *N* is the *(N−1)th* anniversary.
+- After EP grant, EPO stops in the grant year. National fees start the year
+  after. `potential` is never payable.
+
+**Term origin (expiration)**
+
+- Utility/plant → 20 years from **earliest non-provisional** parent filing
+  (`CON` / `CIP` / `DIV`). Walk skips provisionals (`60`/`61`/`62`, `PROV`).
+- Design → 15 years from **grant**.
+- Then add PTA + PTE days; if a terminal disclaimer is earlier, that wins.
+- EP/national term is still “filing + 20” unless a computed USPTO date exists
+  on a family US member.
+
+The server writes that story on every deadline as `context.explanation`
+(and JSON `due_basis` / `parentage` / `origin_patent`). The TUI only displays it.
+
+Full US term math: [`09_EXPIRATION_DATE.md`](./09_EXPIRATION_DATE.md).
 
 ---
 
@@ -20,27 +69,37 @@ engine documented there.
 
 - **`deadline` table** — one row per tracked due date. Columns include `kind`
   (`oa_response` / `maintenance_fee` / `annuity` / `custom`), `patent_number`,
-  `project_id` (currently unset for renewals), `window_opens`, `due_date`,
-  `grace_ends`, `status` (`pending` / `done` / `dismissed`).
+  `country` / `authority` / `annuity_year` (EP/national identity), `project_id`
+  (optional grouping), `window_opens`, `due_date`, `grace_ends`, `status`
+  (`pending` / `done` / `dismissed`).
 - **`domain.USMaintenanceDeadlines(patentNumber, grantDate)`** — derives the
   three U.S. utility-patent maintenance windows from the grant date: **3.5 / 7.5 /
   11.5 years**, each with the **6-month pay window before** (`window_opens`) and
   the **6-month surcharge grace after** (`grace_ends`).
-- **`:renewal.track <patent-number>`** → `engine.TrackRenewals` looks up the
-  patent, reads its grant date, and (re)creates its three `maintenance_fee`
-  deadlines. Re-running replaces them so it never double-tracks.
+- **`:renewal.track [patent-number] [large|small|micro]`** → `engine.TrackRenewals`
+  branches by jurisdiction:
+  - **US** — three `maintenance_fee` deadlines from the grant date (3.5 / 7.5 /
+    11.5 yr).
+  - **EP** — `annuity` rows from the **filing** date: EPO years 3…N while
+    pending; after grant, leftover unpaid EPO years plus national years for
+    **validated** DE / FR / GB countries only.
+  - **Standalone DE / FR / GB** — that office's annual calendar.
+  Re-running upserts by stable id (`annuity:{number}:{authority}:{year}`) and
+  preserves already `done` / `dismissed` rows.
 - **`:deadline.show`** — the cross-matter docket: every pending deadline
-  (OA responses + maintenance fees), soonest due first, overdue/due-soon cues;
-  `p` marks done, `x` dismisses.
+  (OA responses + US maintenance + EP/national annuities), soonest due first,
+  overdue/due-soon cues, country column on annuity rows; the selected row shows
+  the **server-built origin sentence** (due basis + expiration + CIP/DIV parent).
+  `p` marks done, `x` dismisses. Same payload is `GET /deadlines` and
+  `patentmine deadlines --json`.
 - **Reminders** — the pluggable `internal/remind` `Notifier` sends an **SMTP email
   digest** at **2 months / 15 days / 7 days** before due (+ overdue), deduped via
   `reminder_log`, on a daily loop. Opt-in via `PATENTMINE_REMINDER_EMAIL_*`; the
   in-app docket always works.
 
-**So today, "the set of patents tracked for renewal" = "the set of patents that
-have pending `maintenance_fee` deadline rows."** Tracking is already per-patent;
-what is missing is the management surface (untrack, list, group, scope to a
-project, selective bulk-track) and the polish in [§6](#6-todo).
+**So today, "the set of patents tracked for renewal" = patents with
+`patent_renewal.is_tracked` and pending `maintenance_fee` / `annuity` deadline
+rows.** Tracking is per-patent. Remaining polish is in [§6](#6-todo).
 
 ---
 
@@ -128,17 +187,29 @@ For the TUI layer and reminders, we aligned on the following choices:
 
 ## 4. Data model
 
-The implemented schema (version 9) includes:
+The implemented schema (version **19**) includes:
 
 ### `patent_renewal` table
 - `patent_number` TEXT PRIMARY KEY REFERENCES record (number) ON DELETE CASCADE
-- `entity_size` TEXT NOT NULL DEFAULT 'large' -- large, small, micro
+- `entity_size` TEXT NOT NULL DEFAULT 'large' -- large, small, micro (US)
 - `is_tracked` INTEGER NOT NULL DEFAULT 1 -- 1 = active, 0 = disabled/untracked
 - `created_at` TEXT NOT NULL DEFAULT ''
 - `updated_at` TEXT NOT NULL DEFAULT ''
 
-### `deadline` table (existing)
-- `id`, `kind` (`maintenance_fee` / `annuity`), `patent_number`, `project_id`, `window_opens`, `due_date`, `grace_ends`, `status` (`pending` / `done` / `dismissed`), `created_at`, `updated_at`
+### `deadline` table
+- `id`, `kind` (`maintenance_fee` / `annuity` / `oa_response` / `custom`)
+- `patent_number`, `project_id`, `title`
+- `country`, `authority`, `annuity_year` — identity for EP/national annuities
+  (empty for US maintenance). Stable id is `annuity:{number}:{authority}:{year}`.
+- `window_opens`, `due_date`, `grace_ends`
+- `status` (`pending` / `done` / `dismissed`), `created_at`, `updated_at`
+
+### `patent_validation` table (schema v18)
+- `(patent_number, country)` PRIMARY KEY — EP post-grant country-phase state
+  (`potential` / `validated` / `lapsed` / `unknown`)
+
+### `renewal_legal_event` table (schema v18)
+- raw EPO OPS / INPADOC events from which validation rows are derived
 
 ### `reminder_log` table (existing)
 - `subject` (deadline ID), `threshold_days`, `channel`, `sent_at`
@@ -149,7 +220,7 @@ The implemented schema (version 9) includes:
 
 ```mermaid
 flowchart TD
-    A["Issued patent in the DB (has a grant date)"] -->|":renewal.track <num>" or detail action| B["Create 3 maintenance_fee deadlines\n(3.5 / 7.5 / 11.5 yr), tagged with the active project (optional)"]
+    A["Patent in the DB"] -->|":renewal.track <num>"| B["US: 3 maintenance_fee windows\nEP: EPO + validated DE/FR/GB annuities\nDE/FR/GB national: that calendar"]
     B --> C[":deadline.show — global docket\n(tab/filter to show only renewals)"]
     B --> D["Daily reminder loop → email digest\n(remind estimated entity size)"]
     C -->|"p paid / x dismiss"| E["Deadline done/dismissed\n(stops reminding)"]
@@ -189,9 +260,17 @@ Correctness / coverage:
 
 Beyond U.S.:
 
-- [ ] **Foreign annuities** — the `annuity` deadline kind exists but has no
-  computation; add per-jurisdiction annual schedules (these are yearly, unlike the
-  U.S. 3-window model) or allow manual/custom entry.
+- [x] **EP + DE/FR/GB annuities** — jurisdiction registry in
+  `internal/domain/annuity.go`; `:renewal.track` on EP/DE/FR/GB; validations
+  overlay; national rows only for `validated` DE/FR/GB. See [§8](#8-ep--national-validation-setup).
+- [ ] **Other EPC states** — add NL, IT, ES, … to the same registry (dates +
+  official fee URL). Do not invent a second model.
+- [ ] **Unitary Patent** — `EP-UP` as a later authority (DE/FR participate; UK
+  does not). Not a flag on DE/FR validation rows.
+- [ ] **National-register fetchers** — INPI / UKIPO / DPMA live status. Manual
+  `:renewal.validation.set` remains the source of truth.
+- [ ] **Validation file load** — `:renewal.validation.load` for a portfolio list
+  of `EP… DE validated` rows (same idea as `:add.file`).
 
 Operational:
 
@@ -199,7 +278,9 @@ Operational:
   granted, offer to start tracking its renewals.
 - [ ] **Reminder cadence config** — the thresholds (60/15/7) and the daily-loop
   interval are engine defaults; expose them in config.
-- [ ] **Tests** — engine project-tagging + untrack; the granted-utility guard;
+- [x] **Tests** — US track/untrack; EP pending/granted + DE validation/lapse;
+  paid-row survival on re-track; unimplemented country rejected.
+- [ ] **Tests still open** — engine project-tagging; the granted-utility guard;
   window-open reminder logic.
 
 ---
@@ -209,10 +290,12 @@ Operational:
 - **Docketing assistance, not a system of record.** Missing a maintenance fee can
   abandon a patent; do not rely solely on this. Verify every date against the
   USPTO Patent Maintenance Fees system.
-- **U.S. utility only** for the computed schedule; everything else is manual /
-  custom for now.
-- **Dates, not dollars** — fee amounts depend on entity size and the current fee
-  schedule and are intentionally not encoded.
+- **Computed schedules** — US maintenance (grant-based) and EP / DE / FR / GB
+  annuities (filing-anniversary, month-end due). Other countries store
+  validation status only until their calendar is added to the registry.
+- **Dates, not dollars** — fee amounts depend on entity size / year and the
+  current official schedule and are intentionally not encoded. Reminders carry
+  the date; look up the live USPTO / EPO / DPMA / INPI / UKIPO fee page.
 
 ---
 
@@ -235,17 +318,48 @@ PATENTMINE_EPO_OPS_CONSUMER_KEY=file:${PATENTMINE_CREDENTIALS_DIR}/epo_ops_consu
 PATENTMINE_EPO_OPS_CONSUMER_SECRET=file:${PATENTMINE_CREDENTIALS_DIR}/epo_ops_consumer_secret
 ```
 
-TUI commands:
+TUI commands (patent number optional when a catalog/detail row is focused):
 
-- `:renewal.validation.fetch <EP-number>` pulls EPO OPS legal-status data and
-  derives country validation rows where the legal events support it.
-- `:renewal.validation.list <number>` lists stored country-phase states.
+- `:renewal.validation.fetch [EP-number]` pulls EPO OPS legal-status data,
+  derives country rows (INPADOC codes + English keywords), and opens the
+  validations overlay.
+- `:renewal.validation.list [number]` opens the country-phase table (`f` fetch,
+  `v` validated, `p` potential, `l` lapsed, `u` unknown, `t` track).
 - `:renewal.validation.set <number> <country> <potential|validated|lapsed|unknown>`
-  records a manual review result when EPO data is incomplete or a national
-  register/agent confirmation is needed.
+  records a manual review result. On a **tracked** EP, `validated` DE/FR/GB
+  creates that country's pending annuities; `lapsed` / `potential` / `unknown`
+  drops that country's pending annuity rows. Paid (`done`) rows are kept.
+- `:renewal.track [number]` on an EP then writes payable `annuity` deadlines
+  into `:deadline.show`.
+
+The patent **detail** pane has a Validations field. `:deadline.show` shows the
+country code on each annuity row. Catalog NUMBER dots already light up for
+pending `annuity` as well as US maintenance.
 
 Designated states remain `potential` until legal-status or manual review confirms
-validation; they are not treated as active national renewal obligations by default.
+validation; they are not treated as payable national obligations.
+
+Annuity calendars (dates only; verify against the office):
+
+| Authority | First year | Due date | Pay window | Grace | Official fees |
+|---|---|---|---|---|---|
+| EPO (pending EP) | 3 | last day of filing-anniversary month | 3 months before | 6 months | https://www.epo.org/en/applying/fees |
+| DE (DPMA) | 3; after EP grant, year after grant | same month-end rule | 12 months before | 6 months | https://www.dpma.de/english/services/fees/patents/index.html |
+| FR (INPI) | 2; after EP grant, year after grant | same | 12 months before | 6 months | https://www.inpi.fr/ |
+| GB (UKIPO) | 5; grant required; after EP grant, year after grant | same | 3 months before | 6 months | https://www.gov.uk/renew-patent |
+
+Grant year uses `record.grant_date` (not the exact Bulletin publication day).
+Feb 29 filings follow Go `AddDate` then month-end — treat as assistance, not
+authoritative.
+
+REST (same proto as the TUI):
+
+- `GET /patents/{number}/validations`
+- `POST /patents/{number}/validations/fetch`
+- `PUT /patents/{number}/validations` body `{country, status}`
+- `POST /patents/{number}/renewals/track` optional body `{entity_size}`
+- `POST /patents/{number}/renewals/untrack`
+- `GET /deadlines`
 
 Related: [`13_TUI_OFFICE_ACTION.md`](./13_TUI_OFFICE_ACTION.md) (deadline model +
 reminder engine), [`09_EXPIRATION_DATE.md`](./09_EXPIRATION_DATE.md) (the term/expiration

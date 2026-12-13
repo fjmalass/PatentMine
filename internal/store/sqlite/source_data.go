@@ -439,7 +439,8 @@ func (r *Repo) USPTOContinuities(ctx context.Context, appNum string) ([]domain.U
 	rows, err := r.reader.QueryContext(ctx, `
 		SELECT application_number, ordinal, parent_application_number_text, child_application_number_text,
 		       parent_application_filing_date, parent_application_status_code, parent_application_status_text,
-		       claim_parentage_type_code, claim_parentage_type_description_text
+		       claim_parentage_type_code, claim_parentage_type_description_text,
+		       parent_record_number, child_record_number
 		FROM uspto_continuity
 		WHERE application_number = ? OR child_application_number_text = ?
 		ORDER BY ordinal ASC`, appNum, appNum)
@@ -451,13 +452,21 @@ func (r *Repo) USPTOContinuities(ctx context.Context, appNum string) ([]domain.U
 	var list []domain.USPTOContinuity
 	for rows.Next() {
 		var c domain.USPTOContinuity
+		var parentRec, childRec string
 		err := rows.Scan(
 			&c.ApplicationNumber, &c.Ordinal, &c.ParentApplicationNumberText, &c.ChildApplicationNumberText,
 			&c.ParentApplicationFilingDate, &c.ParentApplicationStatusCode, &c.ParentApplicationStatusText,
 			&c.ClaimParentageTypeCode, &c.ClaimParentageTypeDescriptionText,
+			&parentRec, &childRec,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("store/sqlite: scan uspto continuity: %w", err)
+		}
+		if n, perr := domain.ParsePatentNumber(parentRec); perr == nil {
+			c.ParentRecordNumber = n
+		}
+		if n, perr := domain.ParsePatentNumber(childRec); perr == nil {
+			c.ChildRecordNumber = n
 		}
 		list = append(list, c)
 	}
@@ -641,4 +650,3 @@ func (r *Repo) SourceBibs(ctx context.Context, patent domain.PatentNumber) ([]do
 	}
 	return out, nil
 }
-

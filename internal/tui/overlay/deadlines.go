@@ -207,7 +207,11 @@ func (o *Deadlines) View(maxW, maxH int) string {
 			d := o.filtered[i]
 			lineNum := i + 1
 			gutter := o.jump.GutterPrefix(lineNum)
-			row := fmt.Sprintf("%s%-16s %-13s %s", gutter, deadlineDueLabel(d), d.Kind.Label(), d.Title)
+			country := d.Country.String()
+			if country == "" {
+				country = "—"
+			}
+			row := fmt.Sprintf("%s%-16s %-13s %-4s %s", gutter, deadlineDueLabel(d), d.Kind.Label(), country, d.Title)
 			cell := render.Pad(render.Truncate(row, maxW), maxW)
 			if i == o.cursor {
 				b.WriteString(o.theme.Selected.Render(cell))
@@ -215,6 +219,11 @@ func (o *Deadlines) View(maxW, maxH int) string {
 				b.WriteString(o.theme.Row.Render(cell))
 			}
 			b.WriteByte('\n')
+			if i == o.cursor && d.Context != nil && d.Context.Explanation != "" {
+				exp := render.Pad(render.Truncate("    "+d.Context.Explanation, maxW), maxW)
+				b.WriteString(o.theme.Dim.Render(exp))
+				b.WriteByte('\n')
+			}
 		}
 	}
 	var hint string

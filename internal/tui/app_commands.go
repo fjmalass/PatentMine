@@ -1812,56 +1812,74 @@ func (a *App) cmdShowDeadlines(invocation) (tea.Model, tea.Cmd) {
 	return a, o.Init()
 }
 
-// cmdTrackRenewals tracks a granted patent's U.S. maintenance-fee deadlines.
+// cmdTrackRenewals tracks US maintenance fees or EP/DE/FR/GB annuities.
 func (a *App) cmdTrackRenewals(inv invocation) (tea.Model, tea.Cmd) {
-	if len(inv.args) < 1 || len(inv.args) > 2 {
-		return a.usageError(command.TrackRenewals)
+	entitySize := ""
+	if n := len(inv.args); n > 0 {
+		if s := inv.args[n-1]; s == "large" || s == "small" || s == "micro" {
+			entitySize = s
+			inv.args = inv.args[:n-1]
+		}
 	}
-	var entitySize string
-	if len(inv.args) == 2 {
-		entitySize = inv.args[1]
+	number, ok := a.renewalPatentArg(inv, 1)
+	if !ok {
+		return a.usageError(command.TrackRenewals)
 	}
 	if a.client == nil {
 		a.setErr(text.StatusDaemonUnavailable)
 		return a, nil
 	}
-	return a, pane.TrackRenewalsCmd(a.client, inv.args[0], entitySize)
+	return a, pane.TrackRenewalsCmd(a.client, number, entitySize)
 }
 
 // cmdUntrackRenewals stops tracking a patent's U.S. maintenance-fee/annuity deadlines.
 func (a *App) cmdUntrackRenewals(inv invocation) (tea.Model, tea.Cmd) {
-	if len(inv.args) != 1 {
+	number, ok := a.renewalPatentArg(inv, 1)
+	if !ok {
 		return a.usageError(command.UntrackRenewals)
 	}
 	if a.client == nil {
 		a.setErr(text.StatusDaemonUnavailable)
 		return a, nil
 	}
-	return a, pane.UntrackRenewalsCmd(a.client, inv.args[0])
+	return a, pane.UntrackRenewalsCmd(a.client, number)
 }
 
-// cmdFetchRenewalValidations pulls EPO OPS legal-status data and derives EP
-// post-grant country-phase validation rows.
 func (a *App) cmdFetchRenewalValidations(inv invocation) (tea.Model, tea.Cmd) {
-	if len(inv.args) != 1 {
-		return a.usageError(command.FetchRenewalValidations)
-	}
-	if a.client == nil {
-		a.setErr(text.StatusDaemonUnavailable)
-		return a, nil
-	}
-	return a, pane.FetchRenewalValidationsCmd(a.client, inv.args[0])
+	return a.openValidationsOverlay(inv, command.FetchRenewalValidations, true)
 }
 
 func (a *App) cmdListRenewalValidations(inv invocation) (tea.Model, tea.Cmd) {
-	if len(inv.args) != 1 {
-		return a.usageError(command.ListRenewalValidations)
+	return a.openValidationsOverlay(inv, command.ListRenewalValidations, false)
+}
+
+func (a *App) openValidationsOverlay(inv invocation, id command.ID, fetchFirst bool) (tea.Model, tea.Cmd) {
+	number, ok := a.renewalPatentArg(inv, 1)
+	if !ok {
+		return a.usageError(id)
 	}
 	if a.client == nil {
 		a.setErr(text.StatusDaemonUnavailable)
 		return a, nil
 	}
-	return a, pane.ListRenewalValidationsCmd(a.client, inv.args[0])
+	o := overlay.NewValidations(a.client, a.theme, number, fetchFirst)
+	a.overlays = append(a.overlays, o)
+	return a, o.Init()
+}
+
+// renewalPatentArg returns the typed patent number or the focused selection.
+func (a *App) renewalPatentArg(inv invocation, maxArgs int) (string, bool) {
+	if len(inv.args) > maxArgs {
+		return "", false
+	}
+	if len(inv.args) == 1 {
+		return inv.args[0], true
+	}
+	n, ok := a.focusedPane().Selection()
+	if !ok || n.IsZero() {
+		return "", false
+	}
+	return n.String(), true
 }
 
 func (a *App) cmdSetRenewalValidation(inv invocation) (tea.Model, tea.Cmd) {

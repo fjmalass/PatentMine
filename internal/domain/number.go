@@ -17,8 +17,6 @@ type PatentNumber struct {
 	Kind    string // Kind code (e.g. "B2", "A1"); empty when absent.
 }
 
-
-
 var (
 	// ErrEmptyNumber is returned when the input has no content.
 	ErrEmptyNumber = errors.New("domain: empty patent number")
@@ -75,7 +73,7 @@ func ParsePatentNumber(raw string) (PatentNumber, error) {
 			serial = "0"
 		}
 	}
-	return PatentNumber{Country: m[1], Serial: serial, Kind: kind}, nil
+	return PatentNumber{Country: ParseCountryCode(m[1]).String(), Serial: serial, Kind: kind}, nil
 }
 
 // MustParsePatentNumber is ParsePatentNumber for compile-time-known literals
@@ -265,7 +263,7 @@ func (n PatentNumber) DisplayString() string {
 	serialDisp := n.Serial
 
 	// Coordinate US-specific visual formatting
-	if n.Country == "US" {
+	if n.Country == CountryUS.String() {
 		if n.IsGrant() {
 			serialDisp = formatCommas(n.Serial)
 		} else if n.IsApplication() {

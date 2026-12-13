@@ -100,10 +100,17 @@ go run -ldflags "$PM_LDFLAGS" ${BINARY} lookup $CARGO_MAKE_TASK_ARGS
 '''
 
 [tasks.expiration-date]
-description = "Compute and compare estimated patent expiration dates. See EXPIRATION_DATE.md for details."
+description = "Compute and compare estimated patent expiration dates. Pass --json for machine output."
 script = '''
 eval "$PM_VERSION_SCRIPT"
 go run -ldflags "$PM_LDFLAGS" ${BINARY} expiration-date $CARGO_MAKE_TASK_ARGS
+'''
+
+[tasks.deadlines]
+description = "List pending deadlines (origin, expiration, CIP/DIV). Pass --json for machine output."
+script = '''
+eval "$PM_VERSION_SCRIPT"
+go run -ldflags "$PM_LDFLAGS" ${BINARY} deadlines $CARGO_MAKE_TASK_ARGS
 '''
 
 [tasks.check-b2]

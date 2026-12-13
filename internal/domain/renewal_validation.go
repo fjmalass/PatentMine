@@ -58,7 +58,7 @@ func (c RenewalCertainty) Valid() bool {
 // post-grant national validations and country-specific annuity predictions.
 type PatentValidation struct {
 	PatentNumber  PatentNumber            `json:"patent_number"`
-	Country       string                  `json:"country"`
+	Country       CountryCode             `json:"country"`
 	Status        RenewalValidationStatus `json:"status"`
 	Source        string                  `json:"source,omitempty"`
 	Certainty     RenewalCertainty        `json:"certainty,omitempty"`
@@ -68,12 +68,47 @@ type PatentValidation struct {
 	Notes         string                  `json:"notes,omitempty"`
 }
 
+// Label is the compact catalog/detail form: DE=validated/annuity.
+func (v PatentValidation) Label() string {
+	s := v.Country.String() + "=" + string(v.Status)
+	if v.Status == RenewalValidationValidated && PayableNationalCountry(v.Country) {
+		s += "/annuity"
+	}
+	return s
+}
+
+// FormatValidations joins country-phase rows for a status line or detail field.
+func FormatValidations(rows []PatentValidation) string {
+	if len(rows) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(rows))
+	for _, v := range rows {
+		parts = append(parts, v.Label())
+	}
+	return strings.Join(parts, ", ")
+}
+
+// AnnuityHint is the overlay column: annuity / not payable / status only.
+func (v PatentValidation) AnnuityHint() string {
+	if PayableNationalCountry(v.Country) {
+		if v.Status == RenewalValidationValidated {
+			return "annuity"
+		}
+		return "not payable"
+	}
+	if _, ok := AnnuityJurisdictionFor(v.Country); ok || v.Country.IsZero() || v.Country == CountryEP {
+		return "—"
+	}
+	return "status only"
+}
+
 // RenewalLegalEvent preserves a raw legal-status event from an authority such as
 // EPO OPS/INPADOC. PatentValidation rows are derived from these auditable facts.
 type RenewalLegalEvent struct {
 	PatentNumber PatentNumber `json:"patent_number"`
 	Authority    string       `json:"authority"`
-	Country      string       `json:"country,omitempty"`
+	Country      CountryCode  `json:"country,omitempty"`
 	Code         string       `json:"code,omitempty"`
 	Description  string       `json:"description,omitempty"`
 	EventDate    time.Time    `json:"event_date,omitempty"`

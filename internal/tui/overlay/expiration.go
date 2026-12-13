@@ -71,6 +71,12 @@ func (o *ExpirationOverlay) View(maxW, maxH int) string {
 	writeField(&b, labelW, "Filing Date", r.FilingDate, maxW)
 	writeField(&b, labelW, "Grant Date", r.GrantDate, maxW)
 	writeField(&b, labelW, "Earliest Filing Date", r.EarliestTermFilingDate, maxW)
+	if r.Parentage != "" {
+		writeField(&b, labelW, "Parentage", r.Parentage, maxW)
+	}
+	if r.Explanation != "" {
+		writeField(&b, labelW, "Origin", r.Explanation, maxW)
+	}
 	if r.EarliestTermAppNum != "" {
 		writeField(&b, labelW, "  Source Application", "↳ "+r.EarliestTermAppNum, maxW)
 		if r.EarliestTermPatentNumber != "" {

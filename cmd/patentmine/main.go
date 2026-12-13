@@ -25,6 +25,7 @@ usage:
   patentmine lookup             look up a patent by USPTO application number
   patentmine draft              draft applications / office-action responses and render .docx
   patentmine expiration-date    compute and compare estimated patent expiration dates
+  patentmine deadlines          list pending deadlines (use --json for TUI/scripting)
   patentmine replay             replay loading history of a project
   patentmine version            print the build version
 `
@@ -67,6 +68,8 @@ func run(args []string) int {
 		return runDraft(args[1:])
 	case "expiration-date":
 		return runExpirationDate(args[1:])
+	case "deadlines":
+		return runDeadlines(args[1:])
 	case "replay":
 		return runReplay(args[1:])
 	case "version":

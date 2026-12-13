@@ -25,6 +25,9 @@ type Reminder struct {
 	PatentNumber string
 	Project      string
 	EntitySize   string // estimated entity size tier (large, small, micro) for renewals
+	Explanation  string // server-built due origin + expiration + parentage
+	Expiration   string
+	Origin       string
 }
 
 // Notifier delivers a batch of reminders over one channel.
@@ -44,7 +47,7 @@ type NoopNotifier struct{}
 
 func (NoopNotifier) Send(context.Context, []Reminder) error { return nil }
 func (NoopNotifier) Channel() string                        { return "noop" }
-func (NoopNotifier) Enabled() bool                           { return false }
+func (NoopNotifier) Enabled() bool                          { return false }
 
 // EmailConfig configures the SMTP email notifier.
 type EmailConfig struct {
@@ -138,6 +141,9 @@ func buildDigest(from, to string, rs []Reminder) string {
 			fmt.Fprintf(&b, "  • DUE TODAY — %s — %s [%s]%s\r\n", r.Title, when, r.Kind, suffix)
 		default:
 			fmt.Fprintf(&b, "  • in %dd — %s — due %s [%s]%s\r\n", r.DaysUntil, r.Title, when, r.Kind, suffix)
+		}
+		if r.Explanation != "" {
+			fmt.Fprintf(&b, "      %s\r\n", r.Explanation)
 		}
 	}
 	b.WriteString("\r\n— PatentMine docketing assistant (verify all dates; this is not legal advice)\r\n")

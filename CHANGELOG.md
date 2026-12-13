@@ -10,6 +10,19 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- **EP / DE / FR / GB annuity tracking** (schema **v19**): `deadline` gains
+  `country`, `authority`, `annuity_year`. `:renewal.track` now branches — US
+  maintenance windows stay grant-based; EP pending applications get EPO year-3+
+  annuities from the filing date; granted EPs add national annuities only for
+  **validated** DE/FR/GB countries; standalone DE/FR/GB patents use that office's
+  calendar. Other EPC states can be stored as validation status only.
+  `:renewal.validation.list` / `.fetch` open a country-phase overlay (`v`/`p`/`l`
+  set status, `t` track). Setting `validated`/`lapsed` on a tracked EP syncs
+  that country's pending annuities; paid rows survive a re-track. Detail pane
+  shows Validations; `:deadline.show` shows the country. REST:
+  `GET/PUT /patents/{n}/validations`, `POST …/validations/fetch`,
+  `POST …/renewals/track|untrack`, `GET /deadlines`. Dates only — official fee
+  URLs, not euro/pound tables. See `docs/14_TUI_RENEWALS.md`.
 - **Drafting subsystem** (`internal/domain/drafting.go`, `internal/export/docx`, `internal/engine/engine_drafting.go`): author **provisional** and **non-provisional first applications** and **office-action responses** as project-scoped, section-structured documents and render them to **.docx**. One `Draft` model (kind = provisional / nonprovisional / oa_response) seeds the conventional section skeleton at creation. Schema bumped to **v7** with additive tables `office_action`, `draft`, `draft_section`, `draft_claim` (migration `migrateV6ToV7`).
 - **Pure-Go .docx writer** (`internal/export/docx`): a dependency-free WordprocessingML generator (stdlib `archive/zip`), preserving the single-static-binary build. Claim-amendment markup (MPEP 714 underline-insertion / strikethrough-deletion + status identifiers) is rendered **deterministically in code** from a word-level diff of `base_text` vs `text`, never by the model.
 - **Office-action import**: `ImportOfficeAction` records the examiner document with the bytes on disk (SHA-256 hashed) and metadata in the row (the `source_snapshot` convention), plus extracted text for grounding. Manual import is the baseline path; a `.txt` source doubles as extracted text.

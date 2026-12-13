@@ -3,8 +3,10 @@ package proto
 
 import (
 	"fmt"
-	"patentmine/internal/domain"
+	"strings"
 	"time"
+
+	"patentmine/internal/domain"
 )
 
 // USPTOGrantBodyParams identifies the (patent, kind) whose parsed body should
@@ -141,16 +143,19 @@ type USPTOExpirationCalculateResult struct {
 	EarliestTermAppNum string `json:"earliest_term_app_num,omitempty"`
 	// EarliestTermPatentNumber, EarliestTermGrantDate, EarliestTermTitle describe the
 	// parent patent that contributed the earliest filing date, when known from the store.
-	EarliestTermPatentNumber string `json:"earliest_term_patent_number,omitempty"`
-	EarliestTermGrantDate    string `json:"earliest_term_grant_date,omitempty"`
-	EarliestTermTitle        string `json:"earliest_term_title,omitempty"`
-	EarliestTermInventors    string `json:"earliest_term_inventors,omitempty"`
-	PatentTermAdjustmentDays int    `json:"patent_term_adjustment_days"`
-	PatentTermExtensionDays  int    `json:"patent_term_extension_days"`
-	TerminalDisclaimerDate   string `json:"terminal_disclaimer_date"`
-	ComputedExpirationDate   string `json:"computed_expiration_date"`
-	GoogleExpirationDate     string `json:"google_expiration_date"`
-	ComputedAt               string `json:"computed_at,omitempty"`
+	EarliestTermPatentNumber string                 `json:"earliest_term_patent_number,omitempty"`
+	EarliestTermGrantDate    string                 `json:"earliest_term_grant_date,omitempty"`
+	EarliestTermTitle        string                 `json:"earliest_term_title,omitempty"`
+	EarliestTermInventors    string                 `json:"earliest_term_inventors,omitempty"`
+	PatentTermAdjustmentDays int                    `json:"patent_term_adjustment_days"`
+	PatentTermExtensionDays  int                    `json:"patent_term_extension_days"`
+	TerminalDisclaimerDate   string                 `json:"terminal_disclaimer_date"`
+	ComputedExpirationDate   string                 `json:"computed_expiration_date"`
+	GoogleExpirationDate     string                 `json:"google_expiration_date"`
+	ComputedAt               string                 `json:"computed_at,omitempty"`
+	Parentage                string                 `json:"parentage,omitempty"`
+	ParentageChain           []domain.ParentageLink `json:"parentage_chain,omitempty"`
+	Explanation              string                 `json:"explanation,omitempty"`
 }
 
 // ComparisonLine returns a single-line match/diff string comparing the
@@ -170,6 +175,32 @@ func (r USPTOExpirationCalculateResult) ComparisonLine() string {
 		return "✅ Computed USPTO date matches Google date."
 	}
 	return fmt.Sprintf("❌ Difference (USPTO - Google): %d days", diff)
+}
+
+// FillExplanation sets Parentage and Explanation from the earliest-term fields.
+func (r *USPTOExpirationCalculateResult) FillExplanation() {
+	if r.Parentage == "" {
+		r.Parentage = domain.ParentagePath(r.ParentageChain)
+	}
+	term := domain.DeadlineContext{
+		ExpirationDate:    parseResultDate(r.ComputedExpirationDate),
+		ExpirationSource:  "uspto_computed",
+		TermBasis:         domain.DateBasisEarliestTerm,
+		TermBasisDate:     parseResultDate(r.EarliestTermFilingDate),
+		OriginApplication: r.EarliestTermAppNum,
+		OriginPatent:      r.EarliestTermPatentNumber,
+		Parentage:         r.Parentage,
+		ParentageChain:    r.ParentageChain,
+	}
+	r.Explanation = term.ExplainTerm()
+}
+
+func parseResultDate(s string) time.Time {
+	t, err := time.Parse(domain.DateLayout, strings.TrimSpace(s))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }
 
 // SourceResolveDiffsParams carries the patent and the (updated) diffs from the

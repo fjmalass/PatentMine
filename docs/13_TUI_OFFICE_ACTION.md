@@ -409,8 +409,9 @@ the non-final carry into the final without re-selecting them.
   $/1k-tokens AI rate) to produce dollar amounts and an invoice export is a later
   pass. Maintenance-fee **dollar amounts** likewise (entity-size dependent) — the
   dates are tracked; link to the live USPTO fee schedule rather than encode them.
-- **Foreign annuities** — the `annuity` deadline kind exists; per-jurisdiction
-  annual schedules (vs. the implemented U.S. maintenance math) are a follow-up.
+- **Foreign annuities** — EP + DE/FR/GB calendars are implemented (see
+  [`14_TUI_RENEWALS.md`](./14_TUI_RENEWALS.md)). Other EPC states and Unitary
+  Patent remain follow-ups.
 - **ODP auto-fetch** of the Office Action when the API key is entitled (manual
   import remains the always-works baseline).
 - **Structured rejections** (statute → claims → cited references) to drive a

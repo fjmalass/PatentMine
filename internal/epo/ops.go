@@ -195,7 +195,7 @@ func parseLegalEvents(number domain.PatentNumber, body []byte) ([]domain.Renewal
 				out = append(out, domain.RenewalLegalEvent{
 					PatentNumber: number,
 					Authority:    "epo_ops",
-					Country:      current.country,
+					Country:      domain.ParseCountryCode(current.country),
 					Code:         strings.TrimSpace(current.code),
 					Description:  strings.TrimSpace(current.desc),
 					EventDate:    current.date,
@@ -227,10 +227,10 @@ func parseEPODate(s string) time.Time {
 }
 
 func deriveValidations(events []domain.RenewalLegalEvent) []domain.PatentValidation {
-	byCountry := make(map[string]domain.PatentValidation)
+	byCountry := make(map[domain.CountryCode]domain.PatentValidation)
 	for _, event := range events {
-		country := strings.ToUpper(strings.TrimSpace(event.Country))
-		if country == "" || country == "EP" || country == "WO" {
+		country := domain.ParseCountryCode(string(event.Country))
+		if country.IsZero() || country == domain.CountryEP || country == domain.CountryWO {
 			continue
 		}
 		status := inferValidationStatus(event.Code, event.Description)
@@ -261,6 +261,17 @@ func deriveValidations(events []domain.RenewalLegalEvent) []domain.PatentValidat
 }
 
 func inferValidationStatus(code, desc string) domain.RenewalValidationStatus {
+	norm := strings.ToUpper(strings.TrimSpace(code))
+	// Conservative INPADOC / EPO legal-event codes. Unknown codes fall through
+	// to English-keyword matching and otherwise stay unknown.
+	switch norm {
+	case "PG25", "LAPS", "27W", "27A", "NLLE", "MM4A", "ST27":
+		return domain.RenewalValidationLapsed
+	case "PGFP", "T9", "T1", "26N", "VALID", "VAL":
+		return domain.RenewalValidationValidated
+	case "RIN", "32", "DEST", "DESG":
+		return domain.RenewalValidationPotential
+	}
 	text := strings.ToLower(code + " " + desc)
 	switch {
 	case strings.Contains(text, "lapse"), strings.Contains(text, "lapsed"), strings.Contains(text, "not in force"), strings.Contains(text, "ceased"), strings.Contains(text, "expired"), strings.Contains(text, "revoked"):

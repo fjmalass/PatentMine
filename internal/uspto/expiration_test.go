@@ -386,14 +386,19 @@ func TestComputeEarliestTermFilingDate(t *testing.T) {
 
 	ctx := context.Background()
 	filingDate := time.Date(2022, 11, 30, 0, 0, 0, 0, time.UTC)
-	earliest, _, err := ComputeEarliestTermFilingDate(ctx, mockRepo, "17123456", filingDate, nil)
+	earliest, stats, err := ComputeEarliestTermFilingDate(ctx, mockRepo, "17123456", filingDate, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-
 	expected := time.Date(2018, 10, 15, 0, 0, 0, 0, time.UTC)
 	if !earliest.Equal(expected) {
 		t.Errorf("expected earliest date %v, got %v", expected, earliest)
+	}
+	if domain.ParentagePath(stats.Path) != "CON>CIP" {
+		t.Fatalf("parentage path = %q, want CON>CIP (%+v)", domain.ParentagePath(stats.Path), stats.Path)
+	}
+	if stats.EarliestApp != "15112233" {
+		t.Fatalf("EarliestApp = %q", stats.EarliestApp)
 	}
 }
 

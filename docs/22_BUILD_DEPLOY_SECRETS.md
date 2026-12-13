@@ -174,6 +174,9 @@ Recommended initial VPS posture:
 
 - Bind the HTTP API to localhost unless a reverse proxy is configured.
 - Use `PATENTMINE_API_TOKEN` for any remote HTTP API exposure.
+- Put Caddy in front with [`deploy/Caddyfile`](../deploy/Caddyfile): `/healthz`
+  public, `/metrics*` loopback-only, `/events` SSE, API behind bearer. See
+  [06_REMOTE_API.md](./06_REMOTE_API.md).
 - Use TLS at the reverse proxy or `PATENTMINE_API_TLS_CERT` /
   `PATENTMINE_API_TLS_KEY` when serving directly.
 - Do not expose the SQLite database or secret directory over a network share.

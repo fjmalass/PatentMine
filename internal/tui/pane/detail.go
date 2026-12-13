@@ -34,6 +34,7 @@ const (
 	detailLabelSource          = "Source"
 	detailLabelSourceURL       = "Source URL"
 	detailLabelExpiration      = "Expiration"
+	detailLabelValidations     = "Validations"
 	detailLabelClassifications = "Classifications"
 	detailLabelReviewState     = "Review state"
 	detailLabelIDS             = "IDS"
@@ -87,6 +88,12 @@ type detailSourceDiffsMsg struct {
 	err       error
 }
 
+type detailValidationsMsg struct {
+	requestID   uint64
+	validations []domain.PatentValidation
+	err         error
+}
+
 // detailRelationKinds are the edge kinds the detail view counts, in display order.
 var detailRelationKinds = []domain.RelationKind{
 	domain.RelationCites, domain.RelationCitedBy,
@@ -113,6 +120,7 @@ type Detail struct {
 	membership         *domain.Membership
 	relCounts          map[domain.RelationKind]int
 	hasSourceDiffs     bool
+	validations        []domain.PatentValidation
 	jump               *JumpController
 	lineGroups         []detailLineGroup
 	page               render.Paginator
@@ -143,6 +151,7 @@ var detailAnchorLabels = []string{
 	detailLabelAssignee,
 	detailLabelInventors,
 	detailLabelExpiration,
+	detailLabelValidations,
 	detailLabelClassifications,
 	detailLabelReviewState,
 	detailLabelIDS,
@@ -263,7 +272,22 @@ func (d *Detail) Init() tea.Cmd { return d.reload() }
 
 // reload fetches the patent record and its family-graph edge counts.
 func (d *Detail) reload() tea.Cmd {
-	return tea.Batch(d.load(), d.loadRelations(), d.loadSourceDiffs(), d.loadOfficeActions())
+	return tea.Batch(d.load(), d.loadRelations(), d.loadSourceDiffs(), d.loadOfficeActions(), d.loadValidations())
+}
+
+func (d *Detail) loadValidations() tea.Cmd {
+	client, number, requestID := d.client, d.number, d.loadID
+	if client == nil || number.IsZero() {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := callContext()
+		defer cancel()
+		var res proto.PatentValidationResult
+		err := client.Call(ctx, proto.MethodValidationList,
+			proto.PatentValidationParams{PatentNumber: number.String()}, &res)
+		return detailValidationsMsg{requestID: requestID, validations: res.Validations, err: err}
+	}
 }
 
 // loadOfficeActions fetches the office actions this patent is assigned to for
@@ -395,6 +419,11 @@ func (d *Detail) Update(msg tea.Msg) (Pane, tea.Cmd) {
 	case detailSourceDiffsMsg:
 		if m.requestID == d.loadID {
 			d.hasSourceDiffs = m.hasDiffs && m.err == nil
+			d.cachedLines = nil
+		}
+	case detailValidationsMsg:
+		if m.requestID == d.loadID && m.err == nil {
+			d.validations = m.validations
 			d.cachedLines = nil
 		}
 	case ProjectChangedMsg:
@@ -618,6 +647,10 @@ func (d *Detail) body(w int) string {
 	expVal := expirationText(p)
 	d.addAnchor(&b, d.jumpKey(detailLabelExpiration), detailLabelExpiration, expVal, false, 0)
 	d.field(&b, w, detailLabelExpiration, expVal)
+
+	valText := detailValidationsText(d.validations, p.Number.Country)
+	d.addAnchor(&b, d.jumpKey(detailLabelValidations), detailLabelValidations, valText, false, 0)
+	d.wrappedField(&b, w, detailLabelValidations, valText)
 
 	// Classifications: comma-joined codes wrapped across the value column.
 	// Cached descriptions live in the dedicated popup (K), so the detail field
@@ -1218,6 +1251,16 @@ func countryOrDash(code string) string {
 		return "—"
 	}
 	return code
+}
+
+func detailValidationsText(rows []domain.PatentValidation, patentCountry string) string {
+	if s := domain.FormatValidations(rows); s != "" {
+		return s
+	}
+	if domain.ParseCountryCode(patentCountry) == domain.CountryEP {
+		return "none — :renewal.validation.fetch or :renewal.validation.list"
+	}
+	return "—"
 }
 
 // expirationText renders the expiration date and how it was determined.

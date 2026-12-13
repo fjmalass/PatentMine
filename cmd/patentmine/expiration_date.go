@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -25,6 +26,7 @@ const expirationDateUsage = `usage:
 options:
   -source string   data source: uspto, google, or both (default "both")
   -refresh         force refresh application metadata from USPTO
+  -json            print the daemon result as JSON (for TUI/scripting)
 `
 
 func runExpirationDate(args []string) int {
@@ -34,8 +36,10 @@ func runExpirationDate(args []string) int {
 
 	var sourceFlag string
 	var refreshFlag bool
+	var jsonFlag bool
 	fs.StringVar(&sourceFlag, "source", "both", "data source: uspto, google, or both")
 	fs.BoolVar(&refreshFlag, "refresh", false, "force refresh application metadata from USPTO")
+	fs.BoolVar(&jsonFlag, "json", false, "print the daemon result as JSON")
 
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -80,6 +84,9 @@ func runExpirationDate(args []string) int {
 			return 1
 		}
 
+		if jsonFlag {
+			return printJSON(res)
+		}
 		printResult(res, sourceFlag)
 		return 0
 	}
@@ -158,6 +165,8 @@ func runExpirationDate(args []string) int {
 		ComputedExpirationDate:   app.ComputedExpirationDate,
 		GoogleExpirationDate:     googleExpStr,
 		ComputedAt:               app.FetchedAt,
+		Parentage:                app.EarliestTermParentage,
+		ParentageChain:           app.EarliestTermChain,
 	}
 
 	// Populate earliest-term parent info when the filing date comes from a parent patent.
@@ -181,6 +190,10 @@ func runExpirationDate(args []string) int {
 		}
 	}
 
+	res.FillExplanation()
+	if jsonFlag {
+		return printJSON(res)
+	}
 	printResult(res, sourceFlag)
 	return 0
 }
@@ -243,6 +256,12 @@ func printResult(res proto.USPTOExpirationCalculateResult, sourceMode string) {
 		fmt.Printf("Patent Term Extension (PTE):   %d days\n", res.PatentTermExtensionDays)
 		fmt.Printf("Terminal Disclaimer Date:      %s\n", formatStr(res.TerminalDisclaimerDate))
 		fmt.Printf("Computed Expiration Date:      %s\n", formatStr(res.ComputedExpirationDate))
+		if res.Parentage != "" {
+			fmt.Printf("Parentage:                     %s\n", res.Parentage)
+		}
+		if res.Explanation != "" {
+			fmt.Printf("Origin:                        %s\n", res.Explanation)
+		}
 
 		computedOn := "None"
 		if res.ComputedAt != "" {
@@ -274,4 +293,14 @@ func formatStr(s string) string {
 		return "None"
 	}
 	return s
+}
+
+func printJSON(v any) int {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		fmt.Fprintf(os.Stderr, "json encode: %v\n", err)
+		return 1
+	}
+	return 0
 }

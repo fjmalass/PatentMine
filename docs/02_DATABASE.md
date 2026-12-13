@@ -198,7 +198,7 @@ Grouped by concern (≈50 tables; see `schema.sql` for columns):
 | **Tags & classification** | `tag`, `patent_tag`, `classification_definition` |
 | **Prosecution-matter workspace** | `office_action`, `matter_document`, `matter_document_office_action`, `matter_document_tag`, `matter_event`, `conflict` |
 | **Drafting** | `draft`, `draft_section`, `draft_claim` |
-| **Time, AI, deadlines** | `time_entry`, `ai_usage`, `deadline`, `reminder_log`, `patent_renewal` |
+| **Time, AI, deadlines** | `time_entry`, `ai_usage`, `deadline`, `reminder_log`, `patent_renewal`, `patent_validation`, `renewal_legal_event` |
 | **Infrastructure** | `schema_meta`, `saved_table_view`, `mutation_group`, `mutation_item` |
 
 The `sqlite` package mirrors these groups one file per domain

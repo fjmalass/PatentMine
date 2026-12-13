@@ -250,6 +250,9 @@ type ContinuityWalkStats struct {
 	// EarliestApp is the normalized application number that contributed the
 	// earliest term filing date. Equals the root appNum when no parent is earlier.
 	EarliestApp string
+	// Path is the CON/CIP/DIV hops from the queried application to EarliestApp.
+	// Empty when the term is based on this application itself.
+	Path []domain.ParentageLink
 }
 
 // ComputeEarliestTermFilingDate finds the earliest term filing date under 35 U.S.C. 154
@@ -266,7 +269,11 @@ func ComputeEarliestTermFilingDate(
 	visited := make(map[string]bool) // cycle detection: marks nodes currently on the DFS stack
 	seen := make(map[string]bool)    // telemetry: all-time unique app numbers encountered
 	stats := ContinuityWalkStats{EarliestApp: normalizeAppNum(appNum)}
-	earliest, err := walkContinuityChain(ctx, repo, appNum, filingDate, visited, seen, 0, &stats, logger)
+	earliest, path, err := walkContinuityChain(ctx, repo, appNum, filingDate, visited, seen, 0, &stats, logger)
+	stats.Path = path
+	if len(path) > 0 {
+		stats.EarliestApp = path[len(path)-1].Application
+	}
 	dur := time.Since(startTime)
 
 	if logger != nil {
@@ -293,10 +300,10 @@ func walkContinuityChain(
 	depth int,
 	stats *ContinuityWalkStats,
 	logger *slog.Logger,
-) (time.Time, error) {
+) (time.Time, []domain.ParentageLink, error) {
 	appNum = normalizeAppNum(appNum)
 	if appNum == "" || visited[appNum] {
-		return currentFilingDate, nil
+		return currentFilingDate, nil, nil
 	}
 
 	stats.TotalSteps++
@@ -321,42 +328,34 @@ func walkContinuityChain(
 	// Query continuities for this appNum
 	continuities, err := repo.USPTOContinuities(ctx, appNum)
 	if err != nil {
-		// Non-fatal, return what we have so far
-		return currentFilingDate, nil
+		return currentFilingDate, nil, nil
 	}
 
 	earliest := currentFilingDate
-
+	var path []domain.ParentageLink
 	for _, c := range continuities {
 		parentApp := normalizeAppNum(c.ParentApplicationNumberText)
-		if parentApp == "" {
+		if parentApp == "" || isProvisional(parentApp, c.ClaimParentageTypeCode, c.ClaimParentageTypeDescriptionText) {
 			continue
 		}
-
-		// Skip provisional applications
-		if isProvisional(parentApp, c.ClaimParentageTypeCode, c.ClaimParentageTypeDescriptionText) {
-			continue
-		}
-
 		parentFilingDate, err := parseUSPTODate(c.ParentApplicationFilingDate)
 		if err != nil || parentFilingDate.IsZero() {
 			continue
 		}
-
-		if earliest.IsZero() || parentFilingDate.Before(earliest) {
-			earliest = parentFilingDate
-			stats.EarliestApp = parentApp
+		hop := domain.ParentageLinkFromContinuity(c)
+		hop.Application = parentApp
+		parentEarliest, deeper, _ := walkContinuityChain(ctx, repo, parentApp, parentFilingDate, visited, seen, depth+1, stats, logger)
+		cand := parentFilingDate
+		candPath := []domain.ParentageLink{hop}
+		if !parentEarliest.IsZero() {
+			cand = parentEarliest
+			candPath = append([]domain.ParentageLink{hop}, deeper...)
 		}
-
-		// Recursively walk parent; deeper calls update stats.EarliestApp via shared pointer
-		// when they find a date earlier than this one.
-		parentEarliest, err := walkContinuityChain(ctx, repo, parentApp, parentFilingDate, visited, seen, depth+1, stats, logger)
-		if err == nil && !parentEarliest.IsZero() && (earliest.IsZero() || parentEarliest.Before(earliest)) {
-			earliest = parentEarliest
+		if earliest.IsZero() || cand.Before(earliest) {
+			earliest, path = cand, candPath
 		}
 	}
-
-	return earliest, nil
+	return earliest, path, nil
 }
 
 func normalizeAppNum(s string) string {

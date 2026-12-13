@@ -395,6 +395,9 @@ type Repository interface {
 	SetDeadlineStatus(ctx context.Context, id string, status domain.DeadlineStatus) error
 	// DeleteDeadlinesForPatent removes a patent's deadlines of one kind.
 	DeleteDeadlinesForPatent(ctx context.Context, patentNumber string, kind domain.DeadlineKind) error
+	// DeletePendingAnnuityDeadlines removes pending annuity rows for a patent.
+	// If country is empty, every country's pending annuities are removed.
+	DeletePendingAnnuityDeadlines(ctx context.Context, patentNumber, country string) error
 	// ListOpenOfficeActions returns office actions awaiting a response (deadline set), all projects.
 	ListOpenOfficeActions(ctx context.Context) ([]domain.OfficeAction, error)
 

@@ -1,7 +1,8 @@
 # HOW TO: TUI Add + Renewal Workflow
 
-This is the operator-facing TUI workflow for adding a patent and checking renewal
-obligations. It assumes the daemon is running and the TUI can reach it.
+This is the operator-facing TUI workflow for adding a patent and checking US
+maintenance fees plus EP / DE / FR / GB annuities. It assumes the daemon is
+running and the TUI can reach it.
 
 Related docs:
 
@@ -170,6 +171,9 @@ In the deadline overlay:
 - `p` marks the selected deadline done.
 - `x` dismisses the selected deadline.
 - Renewal-focused tabs/filters can be used from the overlay when available.
+- The selected row shows the **server** explanation: due origin (grant vs
+  filing), expiration, and CIP/DIV/CON parent if the term is based on an
+  earlier application. Same JSON: `patentmine deadlines --json`.
 
 Reminder emails are optional. Without SMTP configuration, the in-app docket still
 works.
@@ -182,17 +186,21 @@ EP renewals are different from US maintenance fees. Before grant, EPO annuities
 are based on the EP application. After grant, national renewal obligations depend
 on validated countries.
 
-Fetch EPO OPS legal-status data for an EP patent:
+Fetch EPO OPS legal-status data for an EP patent (opens the validations table):
 
 ```text
 :renewal.validation.fetch EP1234567B1
 ```
 
-Show stored validation-country state:
+Show stored validation-country state (same overlay; omit the number to use the
+focused catalog/detail row):
 
 ```text
 :renewal.validation.list EP1234567B1
 ```
+
+In the overlay: `f` fetch EPO, `v` mark validated, `p` potential, `l` lapsed,
+`u` unknown, `t` track annuities.
 
 Manually set a country after review or agent/national-register confirmation:
 
@@ -202,16 +210,30 @@ Manually set a country after review or agent/national-register confirmation:
 :renewal.validation.set EP1234567B1 GB lapsed
 ```
 
+Then create payable deadlines (EPO leftover years + validated DE/FR/GB only):
+
+```text
+:renewal.track EP1234567B1
+:deadline.show
+```
+
+Pending EP (no grant yet) tracks **EPO year-3+** annuities only:
+
+```text
+:renewal.track EP1234567A1
+```
+
 Status meanings:
 
 - `potential`: designated or possible, but not confirmed as validated.
-- `validated`: confirmed national phase/validation exists.
+- `validated`: confirmed national phase/validation exists (payable for DE/FR/GB).
 - `lapsed`: validation existed or was possible but is no longer in force.
 - `unknown`: not enough information.
 
 Guardrail: a designated EP state is not the same as a validated country. PatentMine
 does not treat `potential` as a payable national renewal obligation unless you
-manually confirm it or legal-status data supports it.
+manually confirm it or legal-status data supports it. Other EPC countries can
+be stored as status-only until their calendar is added.
 
 ---
 
@@ -233,8 +255,10 @@ EP patent country-phase check:
 :source.mode google-only
 :add.google EP1234567B1
 :renewal.validation.fetch EP1234567B1
-:renewal.validation.list EP1234567B1
 :renewal.validation.set EP1234567B1 DE validated
+:renewal.validation.set EP1234567B1 FR validated
+:renewal.validation.set EP1234567B1 GB validated
+:renewal.track EP1234567B1
 :deadline.show
 ```
 
@@ -265,9 +289,11 @@ Portfolio review:
 No renewal deadlines appear:
 
 - US: confirm the patent has a grant date and is a US utility patent.
-- EP: confirm validation countries are `validated`; `potential` countries are not
-  treated as active obligations by default.
-- Check `:deadline.show` after tracking or validation updates.
+- EP: confirm the record has an **application/filing date**. Pending EPs create
+  EPO annuities. Granted EPs need `validated` DE/FR/GB rows before national
+  deadlines appear; `potential` countries are not payable.
+- Check `:deadline.show` after tracking or validation updates. The country
+  column should show `EP` / `DE` / `FR` / `GB`.
 
 Source values disagree:
 

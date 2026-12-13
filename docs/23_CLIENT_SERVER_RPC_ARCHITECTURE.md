@@ -44,6 +44,9 @@ RPC methods should be stable operation names, for example:
 - `patent.list`
 - `deadline.list`
 - `renewal.validation.list`
+- `renewal.validation.set`
+- `renewal.validation.fetch_epo`
+- `deadline.track_renewals`
 - `source.bibs.list`
 
 When a feature needs daemon-owned data or behavior, add or reuse an RPC method

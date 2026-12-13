@@ -67,6 +67,12 @@ boundary and HTTP is a web-facing adapter over it, see
 | GET | `/patents/{number}/inventors` | `patent.inventor_stats` | Inventor stats for one patent. Query: `project`. |
 | GET | `/patents/{number}/bibs` | `source.bibs.list` | Each source's full bibliographic snapshot. |
 | GET | `/patents/{number}/expiration` | `uspto.expiration.calculate` | Compute (and persist) statutory U.S. expiration. Query: `project, refresh`. |
+| GET | `/patents/{number}/validations` | `renewal.validation.list` | Stored EP/national country-phase rows. |
+| POST | `/patents/{number}/validations/fetch` | `renewal.validation.fetch_epo` | Pull EPO OPS legal-status and derive country rows. |
+| PUT | `/patents/{number}/validations` | `renewal.validation.set` | Body: `country, status` (`potential\|validated\|lapsed\|unknown`). On a tracked EP, validated DE/FR/GB create annuity deadlines. |
+| POST | `/patents/{number}/renewals/track` | `deadline.track_renewals` | Derive US maintenance or EP/DE/FR/GB annuity deadlines. Optional body: `entity_size`. |
+| POST | `/patents/{number}/renewals/untrack` | `deadline.untrack_renewals` | Stop tracking; deletes maintenance and annuity rows. |
+| GET | `/deadlines` | `deadline.list` | Merged pending docket. Each row includes `context` (due origin, expiration, CIP/DIV parentage, `explanation`). |
 | DELETE | `/patents` | `patent.delete_bulk` | Permanently remove patents. Body: `patents[]`. |
 | DELETE | `/patents/{number}` | `patent.delete` | Permanently remove one patent. |
 | POST | `/patents/{number}/clear_cache` | `patent.clear_cache` | Clear parsed body cache. Body optional: `patents[]`. |

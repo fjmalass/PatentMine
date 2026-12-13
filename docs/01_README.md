@@ -17,7 +17,7 @@ Related docs:
 9. [Daemon-Side Assignee Flow](./11_DAEMON_ASSIGNEE_FLOW.md)
 10. [Drafting: Applications & Office-Action Responses](./12_DRAFTING.md)
 11. [Office Actions & the Prosecution-Matter Workspace](./13_TUI_OFFICE_ACTION.md) — multi-document matters (with AI/OCR text extraction), a copy-from-documents response editor, a communications log, deadlines, and time/AI-usage tracking.
-12. [Patent Renewals & Maintenance-Fee Tracking](./14_TUI_RENEWALS.md) — designating patents to watch for renewal, the unified deadline model, and reminders (in progress; includes a TODO).
+12. [Patent Renewals & Maintenance-Fee Tracking](./14_TUI_RENEWALS.md) — US maintenance fees, EP/DE/FR/GB annuities, country-phase validations, the unified deadline model, and reminders.
 13. [Database Implementation](./02_DATABASE.md) — the SQLite store: connection/concurrency model, the versioned embedded schema, the identity tables, and the pointer-in-row / bytes-on-disk convention.
 14. [Build / Deploy Secret Architecture](./22_BUILD_DEPLOY_SECRETS.md) — build-host vs VPS/deploy-daemon setup, `file:` secret references, and redacted credential status for TUI/GUI clients.
 15. [Client/Server RPC and HTTP Architecture](./23_CLIENT_SERVER_RPC_ARCHITECTURE.md) — daemon ownership, the internal RPC boundary, and HTTP as a thin web adapter over RPC.

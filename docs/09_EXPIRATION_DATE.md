@@ -12,6 +12,25 @@ The integrated formula in `patentmine` is:
 
 $$\text{Expiration} = \text{Base Date} + 20\text{ years} + \text{PTA} + \text{PTE} - \text{Terminal Disclaimer (if applicable)}$$
 
+This is the **term** clock (when the right dies). The **pay** clock (US 3.5/7.5/11.5
+from grant, EP/national yearly from filing) is separate — see
+[The two clocks](./14_TUI_RENEWALS.md#the-two-clocks-simple).
+
+```mermaid
+flowchart TD
+  A["This application"] --> B{"Walk parents<br/>CON / CIP / DIV"}
+  B -->|provisional 60/61/62| SKIP["Ignore — does not start term"]
+  B -->|non-provisional| C["Keep earliest filing date"]
+  SKIP --> C
+  C --> D{"Type?"}
+  D -->|utility / plant| E["earliest filing + 20 years<br/>+ PTA days + PTE days"]
+  D -->|design| F["grant + 15 years"]
+  E --> G{"Terminal disclaimer earlier?"}
+  F --> G
+  G -->|yes| H["Expiration = disclaimer date"]
+  G -->|no| I["Expiration = computed date"]
+```
+
 ### A. Patent Types & Base Dates
 - **Utility & Plant Patents**:
   - The term is **20 years** from the **Earliest Term Filing Date**.
@@ -90,6 +109,20 @@ usage:
 options:
   -source string   data source: uspto, google, or both (default "both")
   -refresh         force refresh application metadata from USPTO
+  -json            print the full result as JSON (parentage chain + explanation)
+```
+
+JSON includes `parentage` (`CON>CIP`), `parentage_chain`, and `explanation`
+(“Expires … based on CIP …”). The same object is what `:patent.expiration-date`
+and `GET /patents/{number}/expiration` return. Deadline rows carry a `context`
+object with due-date origin, expiration, and that parentage — computed in the
+engine, not the TUI.
+
+```bash
+patentmine expiration-date --json US11611785B2
+patentmine deadlines --json
+cargo make expiration-date -- --json US11611785B2
+cargo make deadlines -- --json
 ```
 
 ### Database Integration & Continuity Warn

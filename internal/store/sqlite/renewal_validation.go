@@ -42,7 +42,7 @@ func (r *Repo) SavePatentValidations(ctx context.Context, validations []domain.P
 		if v.PatentNumber.IsZero() {
 			return errors.New("store/sqlite: cannot save validation with empty patent number")
 		}
-		country := strings.ToUpper(strings.TrimSpace(v.Country))
+		country := domain.ParseCountryCode(string(v.Country)).String()
 		if country == "" {
 			return errors.New("store/sqlite: cannot save validation with empty country")
 		}
@@ -88,6 +88,7 @@ func (r *Repo) PatentValidations(ctx context.Context, number domain.PatentNumber
 		} else {
 			v.PatentNumber = number
 		}
+		v.Country = domain.ParseCountryCode(string(v.Country))
 		v.Status = domain.RenewalValidationStatus(status)
 		v.Certainty = domain.RenewalCertainty(certainty)
 		v.EventDate, _ = decodeTime(eventDate)
@@ -130,7 +131,7 @@ func (r *Repo) SaveRenewalLegalEvents(ctx context.Context, events []domain.Renew
 			e.FetchedAt = time.Now().UTC()
 		}
 		id := renewalLegalEventID(e)
-		if _, err := stmt.ExecContext(ctx, id, e.PatentNumber.Normalized(), e.Authority, strings.ToUpper(e.Country),
+		if _, err := stmt.ExecContext(ctx, id, e.PatentNumber.Normalized(), e.Authority, domain.ParseCountryCode(string(e.Country)).String(),
 			e.Code, e.Description, encodeTime(e.EventDate), e.RawXML, encodeTime(e.FetchedAt)); err != nil {
 			return fmt.Errorf("store/sqlite: save legal event %s: %w", id, err)
 		}
@@ -161,6 +162,7 @@ func (r *Repo) RenewalLegalEvents(ctx context.Context, number domain.PatentNumbe
 		} else {
 			e.PatentNumber = number
 		}
+		e.Country = domain.ParseCountryCode(string(e.Country))
 		e.EventDate, _ = decodeTime(eventDate)
 		e.FetchedAt, _ = decodeTime(fetchedAt)
 		out = append(out, e)
@@ -173,6 +175,6 @@ func (r *Repo) RenewalLegalEvents(ctx context.Context, number domain.PatentNumbe
 
 func renewalLegalEventID(e domain.RenewalLegalEvent) string {
 	h := fnv.New64a()
-	_, _ = h.Write([]byte(e.PatentNumber.Normalized() + "\x00" + e.Authority + "\x00" + strings.ToUpper(e.Country) + "\x00" + e.Code + "\x00" + e.Description + "\x00" + encodeTime(e.EventDate)))
+	_, _ = h.Write([]byte(e.PatentNumber.Normalized() + "\x00" + e.Authority + "\x00" + domain.ParseCountryCode(string(e.Country)).String() + "\x00" + e.Code + "\x00" + e.Description + "\x00" + encodeTime(e.EventDate)))
 	return fmt.Sprintf("rle-%016x", h.Sum64())
 }

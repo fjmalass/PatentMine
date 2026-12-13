@@ -236,6 +236,8 @@ func (e *Engine) ComputeAndStoreUSPTOExpiration(ctx context.Context, n domain.Pa
 	e.incCounter("uspto.expiration.continuity.unique_apps", int64(walkStats.UniqueApps))
 	e.setGauge("uspto.expiration.continuity.max_depth", int64(walkStats.MaxDepth))
 	app.EarliestTermAppNum = walkStats.EarliestApp
+	app.EarliestTermChain = walkStats.Path
+	app.EarliestTermParentage = domain.ParentagePath(walkStats.Path)
 
 	// On refresh, prefetch and cache the parent application that contributed the earliest
 	// filing date so that subsequent non-refresh calls can resolve its patent number and title.

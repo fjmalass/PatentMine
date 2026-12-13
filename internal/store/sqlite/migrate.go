@@ -266,8 +266,49 @@ func (r *Repo) migrate(ctx context.Context) error {
 		}
 		version = "18"
 	}
-	if version != "18" {
-		return fmt.Errorf("store/sqlite: unsupported schema version %q; expected 18", version)
+	if version == "18" {
+		if err := r.migrateV18ToV19(ctx); err != nil {
+			return fmt.Errorf("store/sqlite: migrate v18 to v19: %w", err)
+		}
+		version = SchemaVersion
+	}
+	if version != SchemaVersion {
+		return fmt.Errorf("store/sqlite: unsupported schema version %q; expected %s", version, SchemaVersion)
+	}
+	return nil
+}
+
+// migrateV18ToV19 adds country/authority/annuity_year on deadline so EP and
+// national annuity rows have a stable identity (patent, office, year).
+func (r *Repo) migrateV18ToV19(ctx context.Context) error {
+	if err := r.Backup(ctx, r.path+".v18-to-v19.bak"); err != nil {
+		return fmt.Errorf("store/sqlite: migrate v18 to v19: backup: %w", err)
+	}
+	// ALTER is not idempotent. A database built from current schema.sql with
+	// only the version marker rolled back already has these columns.
+	stmts := make([]string, 0, 5)
+	for col, alter := range map[string]string{
+		"deadline.country":      `ALTER TABLE deadline ADD COLUMN country TEXT NOT NULL DEFAULT ''`,
+		"deadline.authority":    `ALTER TABLE deadline ADD COLUMN authority TEXT NOT NULL DEFAULT ''`,
+		"deadline.annuity_year": `ALTER TABLE deadline ADD COLUMN annuity_year INTEGER NOT NULL DEFAULT 0`,
+	} {
+		table, column, _ := strings.Cut(col, ".")
+		has, err := r.columnExists(ctx, table, column)
+		if err != nil {
+			return fmt.Errorf("store/sqlite: migrate v18 to v19: detect %s: %w", col, err)
+		}
+		if !has {
+			stmts = append(stmts, alter)
+		}
+	}
+	stmts = append(stmts,
+		`CREATE INDEX IF NOT EXISTS idx_deadline_patent_country ON deadline (patent_number, country, kind)`,
+		setSchemaVersionSQL(SchemaVersion),
+	)
+	for _, stmt := range stmts {
+		if _, err := r.writer.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("store/sqlite: migrate v18 to v19: %w", err)
+		}
 	}
 	return nil
 }

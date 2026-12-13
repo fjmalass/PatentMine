@@ -1,0 +1,73 @@
+# PatentMine reverse proxy. Bind `patentmine api` to 127.0.0.1:18080 and let
+# Caddy own TLS + path policy. Each `handle` is exclusive: first match wins.
+#
+#   PATENTMINE_API_TOKEN still authenticates the API. Caddy does not replace it.
+#   It keeps public probes public, metrics off the internet, and tokens out of logs.
+{
+	# Optional: email {$CADDY_ACME_EMAIL} for Let's Encrypt notices.
+}
+
+{$PATENTMINE_HOST:localhost} {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	header X-Request-ID {http.request.uuid}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>uri query {
+					replace token REDACTED
+				}
+			}
+		}
+	}
+
+	# Liveness only. No token. Load balancers and systemd hit this.
+	handle /healthz {
+		reverse_proxy 127.0.0.1:18080
+	}
+
+	# Prometheus /metrics and JSON /metricsz stay on loopback. Add the scrape
+	# host to this remote_ip list if Prometheus is not on the same machine.
+	handle /metrics* {
+		@public not remote_ip 127.0.0.1 ::1
+		respond @public 403
+		reverse_proxy 127.0.0.1:18080
+	}
+
+	# Built SPA. Token lives in the browser Settings store, not in Caddy.
+	handle /ui* {
+		header Cache-Control "no-store"
+		reverse_proxy 127.0.0.1:18080
+	}
+
+	# SSE. EventSource cannot send Authorization; API accepts ?token= here only.
+	handle /events {
+		reverse_proxy 127.0.0.1:18080 {
+			flush_interval -1
+			transport http {
+				read_timeout 0
+				write_timeout 0
+			}
+		}
+	}
+
+	# Everything else is the REST API. Bearer token is enforced by patentmine api.
+	handle {
+		reverse_proxy 127.0.0.1:18080 {
+			header_up X-Request-ID {http.request.uuid}
+		}
+	}
+}

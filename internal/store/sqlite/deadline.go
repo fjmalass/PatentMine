@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"context"
@@ -13,7 +14,7 @@ import (
 )
 
 const deadlineColumns = `id, kind, patent_number, project_id, office_action_id,
-	title, window_opens, due_date, grace_ends, status, created_at, updated_at`
+	title, country, authority, annuity_year, window_opens, due_date, grace_ends, status, created_at, updated_at`
 
 // SaveDeadline inserts or updates one tracked deadline by its id.
 func (r *Repo) SaveDeadline(ctx context.Context, d domain.Deadline) (err error) {
@@ -26,20 +27,24 @@ func (r *Repo) SaveDeadline(ctx context.Context, d domain.Deadline) (err error) 
 	}
 	_, err = r.writer.ExecContext(ctx,
 		`INSERT INTO deadline
-		 (id, kind, patent_number, project_id, office_action_id, title, window_opens, due_date, grace_ends, status, created_at, updated_at)
-		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+		 (id, kind, patent_number, project_id, office_action_id, title, country, authority, annuity_year, window_opens, due_date, grace_ends, status, created_at, updated_at)
+		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		 ON CONFLICT(id) DO UPDATE SET
 			kind=excluded.kind,
 			patent_number=excluded.patent_number,
 			project_id=excluded.project_id,
 			office_action_id=excluded.office_action_id,
 			title=excluded.title,
+			country=excluded.country,
+			authority=excluded.authority,
+			annuity_year=excluded.annuity_year,
 			window_opens=excluded.window_opens,
 			due_date=excluded.due_date,
 			grace_ends=excluded.grace_ends,
 			status=excluded.status,
 			updated_at=excluded.updated_at`,
 		d.ID, string(d.Kind), d.PatentNumber, string(d.Project), d.OfficeActionID, d.Title,
+		domain.ParseCountryCode(string(d.Country)).String(), strings.ToLower(strings.TrimSpace(d.Authority)), d.AnnuityYear,
 		encodeTime(d.WindowOpens), encodeTime(d.DueDate), encodeTime(d.GraceEnds),
 		string(d.Status), encodeTime(d.CreatedAt), encodeTime(d.UpdatedAt))
 	if err != nil {
@@ -130,6 +135,26 @@ func (r *Repo) DeleteDeadlinesForPatent(ctx context.Context, patentNumber string
 	return nil
 }
 
+// DeletePendingAnnuityDeadlines removes pending annuity rows for a patent.
+// An empty country deletes every country's pending annuities.
+func (r *Repo) DeletePendingAnnuityDeadlines(ctx context.Context, patentNumber, country string) (err error) {
+	defer r.observeDuration("delete_pending_annuity_deadlines", time.Now(), &err)
+	country = domain.ParseCountryCode(country).String()
+	if country == "" {
+		_, err = r.writer.ExecContext(ctx,
+			`DELETE FROM deadline WHERE patent_number = ? AND kind = ? AND status = ?`,
+			patentNumber, string(domain.DeadlineAnnuity), string(domain.DeadlinePending))
+	} else {
+		_, err = r.writer.ExecContext(ctx,
+			`DELETE FROM deadline WHERE patent_number = ? AND kind = ? AND status = ? AND country = ?`,
+			patentNumber, string(domain.DeadlineAnnuity), string(domain.DeadlinePending), country)
+	}
+	if err != nil {
+		return fmt.Errorf("store/sqlite: delete pending annuities for %s/%s: %w", patentNumber, country, err)
+	}
+	return nil
+}
+
 func scanDeadline(s rowScanner) (domain.Deadline, error) {
 	var (
 		d           domain.Deadline
@@ -144,9 +169,11 @@ func scanDeadline(s rowScanner) (domain.Deadline, error) {
 		updatedAt   string
 	)
 	if err := s.Scan(&id, &kind, &d.PatentNumber, &project, &d.OfficeActionID, &d.Title,
+		&d.Country, &d.Authority, &d.AnnuityYear,
 		&windowOpens, &dueDate, &graceEnds, &status, &createdAt, &updatedAt); err != nil {
 		return domain.Deadline{}, err
 	}
+	d.Country = domain.ParseCountryCode(string(d.Country))
 	d.ID = id
 	d.Kind = domain.DeadlineKind(kind)
 	d.Project = domain.ProjectID(project)

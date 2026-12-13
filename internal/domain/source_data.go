@@ -109,6 +109,9 @@ type USPTOApplication struct {
 	// EarliestTermAppNum is the application number that contributed the earliest term filing date.
 	// Transient: set during computation, not persisted to the database.
 	EarliestTermAppNum string `json:"earliest_term_app_num,omitempty"`
+	// EarliestTermParentage is CON/CIP/DIV path to that application ("CON>CIP").
+	EarliestTermParentage string          `json:"earliest_term_parentage,omitempty"`
+	EarliestTermChain     []ParentageLink `json:"earliest_term_chain,omitempty"`
 }
 
 // USPTOGrantSummary is the single-row data extracted from a us-patent-grant
@@ -154,7 +157,7 @@ type USPTOGrantBody struct {
 	AbstractText      string            `json:"abstract_text,omitempty"`
 	AbstractXML       string            `json:"abstract_xml,omitempty"`
 	DescriptionText   string            `json:"description_text,omitempty"`
-	DescriptionXML   string            `json:"description_xml,omitempty"`
+	DescriptionXML    string            `json:"description_xml,omitempty"`
 	ClaimStatement    string            `json:"claim_statement,omitempty"`
 	ClaimsText        string            `json:"claims_text,omitempty"`
 	Claims            []USPTOGrantClaim `json:"claims,omitempty"`
@@ -459,17 +462,17 @@ var ReconciliableFields = []ReconciliableField{
 // The small getters/setters below centralize the string conversion logic
 // that used to be duplicated between crawl/source.go and engine/engine.go.
 
-func getTitle(p *Patent) string        { return p.Title }
-func setTitle(p *Patent, v string)     { p.Title = v }
+func getTitle(p *Patent) string    { return p.Title }
+func setTitle(p *Patent, v string) { p.Title = v }
 
-func getAbstract(p *Patent) string     { return p.Abstract }
-func setAbstract(p *Patent, v string)  { p.Abstract = v }
+func getAbstract(p *Patent) string    { return p.Abstract }
+func setAbstract(p *Patent, v string) { p.Abstract = v }
 
-func getAssignee(p *Patent) string     { return p.Assignee }
-func setAssignee(p *Patent, v string)  { p.Assignee = v }
+func getAssignee(p *Patent) string    { return p.Assignee }
+func setAssignee(p *Patent, v string) { p.Assignee = v }
 
-func getFirstClaim(p *Patent) string   { return p.FirstClaim }
-func setFirstClaim(p *Patent, v string){ p.FirstClaim = v }
+func getFirstClaim(p *Patent) string    { return p.FirstClaim }
+func setFirstClaim(p *Patent, v string) { p.FirstClaim = v }
 
 func getInventors(p *Patent) string {
 	return inventorsString(p.Inventors)
@@ -538,4 +541,3 @@ func dateString(t time.Time) string {
 	}
 	return t.UTC().Format(DateLayout)
 }
-

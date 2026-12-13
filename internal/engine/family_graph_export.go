@@ -490,7 +490,7 @@ func (e *Engine) FamilyGraphASCII(res proto.FamilyGraphResult) string {
 					node:       node,
 					indent:     fullIndent,
 					isCrossRef: true,
-					parent:  parent,
+					parent:     parent,
 				})
 				return
 			}
@@ -498,7 +498,7 @@ func (e *Engine) FamilyGraphASCII(res proto.FamilyGraphResult) string {
 			rows = append(rows, asciiRow{
 				node:   node,
 				indent: fullIndent,
-				parent:  parent,
+				parent: parent,
 			})
 
 			children := childrenInDAG[num]
@@ -649,7 +649,7 @@ func (e *Engine) FamilyGraphASCII(res proto.FamilyGraphResult) string {
 					node:       node,
 					indent:     fullIndent,
 					isCrossRef: true,
-					parent:  parent,
+					parent:     parent,
 				})
 				return
 			}
@@ -657,7 +657,7 @@ func (e *Engine) FamilyGraphASCII(res proto.FamilyGraphResult) string {
 			rows = append(rows, asciiRow{
 				node:   node,
 				indent: fullIndent,
-				parent:  parent,
+				parent: parent,
 			})
 
 			children := descendantChildren[num]
@@ -905,7 +905,6 @@ func mermaidNodeText(node proto.FamilyGraphNode) string {
 	}
 	return mermaidEscape(exportDisplayString(number) + "<br/>" + title)
 }
-
 
 func mermaidNodeID(number domain.PatentNumber) string {
 	parts := []string{strings.ToLower(number.Country), strings.ToLower(number.Serial)}

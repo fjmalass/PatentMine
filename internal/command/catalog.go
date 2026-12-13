@@ -140,7 +140,7 @@ const (
 	ValidateTime            ID = "time.validate"                // review + validate auto-captured time before billing
 	ShowTime                ID = "time.show"                    // show the matter's time + AI-usage summary
 	ShowDeadlines           ID = "deadline.show"                // open the cross-matter deadlines docket
-	TrackRenewals           ID = "deadline.track"               // track a patent's U.S. maintenance-fee deadlines
+	TrackRenewals           ID = "deadline.track"               // track US maintenance or EP/DE/FR/GB annuity deadlines
 	UntrackRenewals         ID = "deadline.untrack"             // stop tracking a patent's renewals
 	FetchRenewalValidations ID = "renewal.validation.fetch"     // pull EP/national validation state from EPO OPS
 	ListRenewalValidations  ID = "renewal.validation.list"      // show stored country-phase validation state
