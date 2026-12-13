@@ -28,13 +28,13 @@ import (
 	appversion "patentmine/internal/version"
 )
 
-//go:embed assets/docs.css assets/docs.js assets/favicon.png
+//go:embed assets/docs.css assets/docs.js assets/patent_mine.svg
 var embeddedAssets embed.FS
 
 const (
 	CSSFile         = "docs.css"
 	JSFile          = "docs.js"
-	FaviconFile     = "favicon.png"
+	FaviconFile     = "patent_mine.svg"
 	SearchIndexFile = "search-index.js"
 	BuildStampFile  = "build-stamp.js"
 	ImagesDir       = "images"
@@ -228,7 +228,7 @@ func Generate(opts Options) (int, error) {
 	if docs["01_README"] {
 		landing = "01_README.html"
 	}
-	indexHTML := fmt.Sprintf("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta http-equiv=\"refresh\" content=\"0; url=%s\">\n  <link rel=\"icon\" type=\"image/png\" href=\"%s\">\n  <title>PatentMine docs</title>\n</head>\n<body>\n  <p>Redirecting to <a href=\"%s\">%s</a>…</p>\n  %sGenerated index</footer>\n</body>\n</html>\n",
+	indexHTML := fmt.Sprintf("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta http-equiv=\"refresh\" content=\"0; url=%s\">\n  <link rel=\"icon\" type=\"image/svg+xml\" href=\"%s\">\n  <title>PatentMine docs</title>\n</head>\n<body>\n  <p>Redirecting to <a href=\"%s\">%s</a>…</p>\n  %sGenerated index</footer>\n</body>\n</html>\n",
 		html.EscapeString(landing), FaviconFile, html.EscapeString(landing), html.EscapeString(landing), docsFooterOpen)
 	if err := writeIfChanged(filepath.Join(opts.DstDir, "index.html"), []byte(indexHTML), 0o644); err != nil {
 		return 0, err
@@ -481,7 +481,7 @@ func pageShell(name, body string, navItems []string, pageSearch bool) string {
 		"<head>\n" +
 		`  <meta charset="UTF-8">` + "\n" +
 		`  <meta name="viewport" content="width=device-width, initial-scale=1">` + "\n" +
-		`  <link rel="icon" type="image/png" href="` + FaviconFile + `">` + "\n" +
+		`  <link rel="icon" type="image/svg+xml" href="` + FaviconFile + `">` + "\n" +
 		"  <title>PatentMine docs — " + html.EscapeString(name) + "</title>\n" +
 		`  <link rel="stylesheet" href="` + CSSFile + `">` + "\n" +
 		"</head>\n" +

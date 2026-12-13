@@ -60,8 +60,8 @@ func TestGenerateLinksSearchIconAndCleanup(t *testing.T) {
 	if strings.Contains(html1, "[!NOTE]") {
 		t.Errorf("expected GitHub alert marker [!NOTE] to be stripped")
 	}
-	if !strings.Contains(html1, `href="favicon.png"`) {
-		t.Errorf("expected favicon.png link in page head")
+	if !strings.Contains(html1, `href="patent_mine.svg"`) {
+		t.Errorf("expected patent_mine.svg link in page head")
 	}
 	if !strings.Contains(html1, `class="table-filter"`) {
 		t.Errorf("expected table filter box before table")
